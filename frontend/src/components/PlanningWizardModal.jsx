@@ -11,8 +11,10 @@ import {
   CheckCircle2, 
   IndianRupee,
   ShieldCheck,
-  Building2
+  Building2,
+  ArrowUpRight
 } from 'lucide-react';
+import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
 export default function PlanningWizardModal({ 
   isOpen, 
@@ -21,7 +23,7 @@ export default function PlanningWizardModal({
   initialGuestCount = 150,
   initialServices = ['venue', 'decoration', 'catering', 'photography'],
   initialLocation = 'Bengaluru',
-  initialBudget = '₹10,00,000 - ₹25,00,000',
+  initialBudget = 'Signature Production (Custom Quote)',
   currentUser = null,
   onPlanningSubmitted
 }) {
@@ -119,6 +121,25 @@ export default function PlanningWizardModal({
     }
 
     setIsSubmitting(true);
+    const quotePayload = {
+      eventType: eventType.replace('-', ' '),
+      eventDate: eventDate || 'Date Flexible',
+      location,
+      guestCount: Number(guestCount),
+      productionTier: budgetRange,
+      services: selectedServices.map((s) => s.replace('-', ' ')),
+      venuePreference: venuePreference || 'Open to suggestions',
+      styleVibe,
+      specialNotes,
+      contactName,
+      contactPhone,
+      contactEmail
+    };
+
+    // Open pre-filled WhatsApp quote query synchronously on user gesture so browsers never block it
+    const quoteRedirectUrl = buildQuoteWhatsAppUrl(quotePayload);
+    window.open(quoteRedirectUrl, '_blank', 'noopener,noreferrer');
+
     try {
       const response = await fetch('/api/planning-requests', {
         method: 'POST',
@@ -136,23 +157,44 @@ export default function PlanningWizardModal({
           contact_name: contactName,
           contact_email: contactEmail,
           contact_phone: contactPhone,
-          estimated_total: Number(guestCount) * 2500
+          estimated_total: 0
         })
       });
 
       if (response.ok) {
         const json = await response.json();
-        setSubmittedData(json.data);
+        const saved = json.data;
+        const urlWithRef = buildQuoteWhatsAppUrl({
+          ...quotePayload,
+          referenceNo: saved?.reference_no
+        });
+        setSubmittedData({ ...saved, quoteRedirectUrl: urlWithRef });
         if (onPlanningSubmitted) {
-          onPlanningSubmitted(json.data);
+          onPlanningSubmitted(saved);
         }
         setStep(4); // Success step
       } else {
-        alert("Failed to submit request. Please try again.");
+        setSubmittedData({
+          reference_no: 'UDH-QUOTE',
+          event_type: eventType,
+          guest_count: Number(guestCount),
+          services_needed: selectedServices,
+          status: 'Quote Inquiry Sent',
+          quoteRedirectUrl
+        });
+        setStep(4);
       }
     } catch (err) {
       console.error(err);
-      alert("Network error while submitting.");
+      setSubmittedData({
+        reference_no: 'UDH-QUOTE',
+        event_type: eventType,
+        guest_count: Number(guestCount),
+        services_needed: selectedServices,
+        status: 'Quote Inquiry Ready',
+        quoteRedirectUrl
+      });
+      setStep(4);
     } finally {
       setIsSubmitting(false);
     }
@@ -160,19 +202,19 @@ export default function PlanningWizardModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#141118] rounded-[20px] shadow-2xl border border-[#E4E2DE] dark:border-[#302936] overflow-hidden transition-all my-8">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-[#18110D] rounded-[20px] shadow-2xl border border-[#E2D5C5] dark:border-[#3A2C23] overflow-hidden transition-all my-8">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E4E2DE] dark:border-[#302936] flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-[8px] bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs uppercase font-bold tracking-wider text-[#7C3AED] dark:text-[#8B5CF6]">
+              <span className="text-xs uppercase font-bold tracking-wider text-[#D94204] dark:text-[#FA5A0F]">
                 Event Planning Studio
               </span>
-              <h3 className="text-base font-bold text-[#17151A] dark:text-[#FAF8FC]">
+              <h3 className="text-base font-bold text-[#1C1410] dark:text-[#FBF5EC]">
                 {step === 4 ? "Plan Submitted Successfully" : `Step ${step} of 3: Customize Your Event`}
               </h3>
             </div>
@@ -180,7 +222,7 @@ export default function PlanningWizardModal({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-full text-[#85818A] hover:text-[#17151A] dark:hover:text-white hover:bg-[#F1F1EF] dark:hover:bg-[#211B28] transition-colors"
+            className="p-2 rounded-full text-[#877568] hover:text-[#1C1410] dark:hover:text-white hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B] transition-colors"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -189,9 +231,9 @@ export default function PlanningWizardModal({
 
         {/* Progress Bar */}
         {step < 4 && (
-          <div className="w-full bg-[#E4E2DE] dark:bg-[#302936] h-1">
+          <div className="w-full bg-[#E2D5C5] dark:bg-[#3A2C23] h-1">
             <div 
-              className="bg-[#7C3AED] h-1 transition-all duration-300"
+              className="bg-[#D94204] h-1 transition-all duration-300"
               style={{ width: `${(step / 3) * 100}%` }}
             />
           </div>
@@ -204,17 +246,17 @@ export default function PlanningWizardModal({
           {step === 1 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+                <h2 className="text-2xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                   Tell us about your event
                 </h2>
-                <p className="text-sm text-[#57545C] dark:text-[#C8C2CE] mt-1">
+                <p className="text-sm text-[#57483E] dark:text-[#D4C4B4] mt-1">
                   Start with the essentials so we can match the most fitting venues and specialists.
                 </p>
               </div>
 
               {/* Event Type selector */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-2">
                   Event Category
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -225,8 +267,8 @@ export default function PlanningWizardModal({
                       onClick={() => setEventType(t.slug)}
                       className={`py-2.5 px-3 rounded-[10px] text-xs font-semibold text-center border transition-all ${
                         eventType === t.slug
-                          ? 'bg-[#7C3AED] text-white border-[#7C3AED] shadow-sm'
-                          : 'bg-[#FAFAF8] dark:bg-[#1A1620] text-[#17151A] dark:text-[#FAF8FC] border-[#E4E2DE] dark:border-[#302936] hover:border-[#7C3AED]'
+                          ? 'bg-[#D94204] text-white border-[#D94204] shadow-sm'
+                          : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#1C1410] dark:text-[#FBF5EC] border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]'
                       }`}
                     >
                       {t.label}
@@ -238,7 +280,7 @@ export default function PlanningWizardModal({
               {/* Event Date & Location */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                     Target Date or Month
                   </label>
                   <input
@@ -246,12 +288,12 @@ export default function PlanningWizardModal({
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
                     placeholder="e.g. Dec 2026 or 2026-12-18"
-                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                     Location / City (Within India)
                   </label>
                   <input
@@ -260,7 +302,7 @@ export default function PlanningWizardModal({
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="e.g. Bengaluru, Mumbai, Jaipur, Goa..."
-                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                   <datalist id="indian-cities-datalist">
                     <option value="Bengaluru, Karnataka" />
@@ -323,7 +365,7 @@ export default function PlanningWizardModal({
               {/* Guest Count & Budget Range */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                     Estimated Guests ({guestCount})
                   </label>
                   <input
@@ -332,31 +374,31 @@ export default function PlanningWizardModal({
                     max="5000"
                     value={guestCount}
                     onChange={(e) => setGuestCount(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
-                    Estimated Budget Range
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
+                    Production Scale &amp; Quotation
                   </label>
                   <select
                     value={budgetRange}
                     onChange={(e) => setBudgetRange(e.target.value)}
-                    className="w-full h-11 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-11 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   >
-                    <option value="Under ₹2,00,000">Under ₹2,00,000</option>
-                    <option value="₹2,00,000 - ₹5,00,000">₹2,00,000 - ₹5,00,000</option>
-                    <option value="₹5,00,000 - ₹15,00,000">₹5,00,000 - ₹15,00,000</option>
-                    <option value="₹15,00,000 - ₹30,00,000">₹15,00,000 - ₹30,00,000</option>
-                    <option value="₹30,00,000+">₹30,00,000+ (Luxury Grand)</option>
+                    <option value="Intimate Gathering (Custom Quote)">Intimate Gathering (Custom Quote)</option>
+                    <option value="Boutique Celebration (Custom Quote)">Boutique Celebration (Custom Quote)</option>
+                    <option value="Signature Production (Custom Quote)">Signature Production (Custom Quote)</option>
+                    <option value="Grand Turnkey Scale (Custom Quote)">Grand Turnkey Scale (Custom Quote)</option>
+                    <option value="Discuss During Consultation">Discuss During Consultation</option>
                   </select>
                 </div>
               </div>
 
               {/* Style / Vibe */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                   Desired Aesthetic / Theme
                 </label>
                 <input
@@ -364,7 +406,7 @@ export default function PlanningWizardModal({
                   value={styleVibe}
                   onChange={(e) => setStyleVibe(e.target.value)}
                   placeholder="e.g. Royal Heritage, Minimalist Botanical, Sunset Rooftop Lounge"
-                  className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                  className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                 />
               </div>
 
@@ -372,7 +414,7 @@ export default function PlanningWizardModal({
                 <button
                   type="button"
                   onClick={handleNextStep}
-                  className="h-11 px-7 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-sm"
+                  className="h-11 px-7 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-sm"
                 >
                   <span>Next: Choose Services</span>
                   <ArrowRight className="w-4 h-4" />
@@ -385,10 +427,10 @@ export default function PlanningWizardModal({
           {step === 2 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-2xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+                <h2 className="text-2xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                   What do you need?
                 </h2>
-                <p className="text-sm text-[#57545C] dark:text-[#C8C2CE] mt-1">
+                <p className="text-sm text-[#57483E] dark:text-[#D4C4B4] mt-1">
                   Select the specific services required for your {eventType}. You can adjust these anytime.
                 </p>
               </div>
@@ -404,12 +446,12 @@ export default function PlanningWizardModal({
                       onClick={() => toggleService(svc.slug)}
                       className={`flex items-center gap-2.5 p-3 rounded-[10px] text-xs font-medium text-left border transition-all ${
                         isChecked
-                          ? 'bg-[#7C3AED]/10 dark:bg-[#7C3AED]/20 border-[#7C3AED] text-[#7C3AED] dark:text-[#FAF8FC]'
-                          : 'bg-[#FAFAF8] dark:bg-[#1A1620] border-[#E4E2DE] dark:border-[#302936] text-[#57545C] dark:text-[#C8C2CE]'
+                          ? 'bg-[#D94204]/10 dark:bg-[#D94204]/20 border-[#D94204] text-[#D94204] dark:text-[#FBF5EC]'
+                          : 'bg-[#F3EBE0] dark:bg-[#221914] border-[#E2D5C5] dark:border-[#3A2C23] text-[#57483E] dark:text-[#D4C4B4]'
                       }`}
                     >
                       <div className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
-                        isChecked ? 'bg-[#7C3AED] border-[#7C3AED] text-white' : 'border-[#85818A]'
+                        isChecked ? 'bg-[#D94204] border-[#D94204] text-white' : 'border-[#877568]'
                       }`}>
                         {isChecked && <Check className="w-3 h-3" />}
                       </div>
@@ -421,7 +463,7 @@ export default function PlanningWizardModal({
 
               {/* Venue specific preference */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                   Specific Venue Preference (Optional)
                 </label>
                 <input
@@ -429,7 +471,7 @@ export default function PlanningWizardModal({
                   value={venuePreference}
                   onChange={(e) => setVenuePreference(e.target.value)}
                   placeholder="e.g. The Grand Pavilion, Heritage Palace Grounds, or Open Lawn"
-                  className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                  className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                 />
               </div>
 
@@ -438,7 +480,7 @@ export default function PlanningWizardModal({
                 <button
                   type="button"
                   onClick={handlePrevStep}
-                  className="h-11 px-5 rounded-[10px] border border-[#E4E2DE] dark:border-[#302936] text-sm font-semibold text-[#57545C] dark:text-[#C8C2CE] hover:bg-[#F1F1EF] dark:hover:bg-[#211B28] flex items-center gap-2"
+                  className="h-11 px-5 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm font-semibold text-[#57483E] dark:text-[#D4C4B4] hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B] flex items-center gap-2"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
@@ -447,7 +489,7 @@ export default function PlanningWizardModal({
                 <button
                   type="button"
                   onClick={handleNextStep}
-                  className="h-11 px-7 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-sm"
+                  className="h-11 px-7 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-sm"
                 >
                   <span>Next: Contact Details</span>
                   <ArrowRight className="w-4 h-4" />
@@ -460,11 +502,11 @@ export default function PlanningWizardModal({
           {step === 3 && (
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
-                <h2 className="text-2xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+                <h2 className="text-2xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                   Where should we send your plan?
                 </h2>
-                <p className="text-sm text-[#57545C] dark:text-[#C8C2CE] mt-1">
-                  Our concierge will compile customized availability, portfolios, and cost estimates.
+                <p className="text-sm text-[#57483E] dark:text-[#D4C4B4] mt-1">
+                  Our production team will review your brief and follow up with venue availability, concepts, and an official custom quotation.
                 </p>
               </div>
 
@@ -478,7 +520,7 @@ export default function PlanningWizardModal({
                   <span className="text-[10px] font-mono">#{currentUser.id}</span>
                 </div>
               ) : (
-                <div className="p-3 rounded-[10px] bg-[#7C3AED]/10 border border-[#7C3AED]/20 flex items-center gap-2 text-xs text-[#7C3AED] dark:text-[#8B5CF6] font-medium">
+                <div className="p-3 rounded-[10px] bg-[#D94204]/10 border border-[#D94204]/20 flex items-center gap-2 text-xs text-[#D94204] dark:text-[#FA5A0F] font-medium">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>No login required · We'll send your customized event proposal directly to your contact below.</span>
                 </div>
@@ -487,7 +529,7 @@ export default function PlanningWizardModal({
               {/* Contact Fields */}
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                     Your Name *
                   </label>
                   <input
@@ -496,13 +538,13 @@ export default function PlanningWizardModal({
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="e.g. Priya Venkatesh"
-                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                       Email Address *
                     </label>
                     <input
@@ -511,12 +553,12 @@ export default function PlanningWizardModal({
                       value={contactEmail}
                       onChange={(e) => setContactEmail(e.target.value)}
                       placeholder="e.g. priya@example.com"
-                      className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                      className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                       Phone Number *
                     </label>
                     <input
@@ -525,13 +567,13 @@ export default function PlanningWizardModal({
                       value={contactPhone}
                       onChange={(e) => setContactPhone(e.target.value)}
                       placeholder="+91 98765 43210"
-                      className="w-full h-11 px-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                      className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
                     Special Vision or Specific Requirements (Optional)
                   </label>
                   <textarea
@@ -539,18 +581,18 @@ export default function PlanningWizardModal({
                     value={specialNotes}
                     onChange={(e) => setSpecialNotes(e.target.value)}
                     placeholder="Tell us about specific culinary preferences, music genres, special guest arrangements, etc."
-                    className="w-full p-3.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full p-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
               </div>
 
               {/* Summary Pill Box */}
-              <div className="p-4 rounded-[12px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs space-y-1">
-                <div className="flex justify-between font-semibold text-[#17151A] dark:text-[#FAF8FC]">
+              <div className="p-4 rounded-[12px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs space-y-1">
+                <div className="flex justify-between font-semibold text-[#1C1410] dark:text-[#FBF5EC]">
                   <span>Category: {eventType.toUpperCase()}</span>
                   <span>{guestCount} Guests · {location}</span>
                 </div>
-                <div className="text-[#85818A] dark:text-[#96909C]">
+                <div className="text-[#877568] dark:text-[#9E8B7C]">
                   {selectedServices.length} Services Selected: {selectedServices.join(', ')}
                 </div>
               </div>
@@ -560,7 +602,7 @@ export default function PlanningWizardModal({
                 <button
                   type="button"
                   onClick={handlePrevStep}
-                  className="h-11 px-5 rounded-[10px] border border-[#E4E2DE] dark:border-[#302936] text-sm font-semibold text-[#57545C] dark:text-[#C8C2CE] hover:bg-[#F1F1EF] dark:hover:bg-[#211B28] flex items-center gap-2"
+                  className="h-11 px-5 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm font-semibold text-[#57483E] dark:text-[#D4C4B4] hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B] flex items-center gap-2"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back</span>
@@ -569,10 +611,10 @@ export default function PlanningWizardModal({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="h-11 px-8 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-md"
+                  className="h-11 px-7 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] disabled:opacity-50 text-white text-sm font-semibold transition-all flex items-center gap-2 shadow-md"
                 >
-                  <span>{isSubmitting ? "Submitting..." : "Submit Planning Request"}</span>
-                  <Check className="w-4 h-4" />
+                  <span>{isSubmitting ? 'Preparing Quote...' : 'Request Quote'}</span>
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             </form>
@@ -586,33 +628,33 @@ export default function PlanningWizardModal({
               </div>
 
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7C3AED] dark:text-[#8B5CF6]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#D94204] dark:text-[#FA5A0F]">
                   Planning Request Received
                 </span>
-                <h2 className="text-2xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC] mt-1">
+                <h2 className="text-2xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC] mt-1">
                   We're putting your celebration together!
                 </h2>
-                <p className="text-sm text-[#57545C] dark:text-[#C8C2CE] mt-2 max-w-md mx-auto">
-                  Reference No: <span className="font-mono font-bold text-[#7C3AED] dark:text-[#8B5CF6]">{submittedData.reference_no}</span>
+                <p className="text-sm text-[#57483E] dark:text-[#D4C4B4] mt-2 max-w-md mx-auto">
+                  Reference No: <span className="font-mono font-bold text-[#D94204] dark:text-[#FA5A0F]">{submittedData.reference_no}</span>
                 </p>
               </div>
 
               {/* Overview Details Box */}
-              <div className="max-w-md mx-auto p-4 rounded-[12px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-left text-xs space-y-2">
-                <div className="flex justify-between border-b border-[#E4E2DE] dark:border-[#302936] pb-2">
-                  <span className="text-[#85818A]">Event</span>
-                  <span className="font-bold text-[#17151A] dark:text-[#FAF8FC] capitalize">{submittedData.event_type}</span>
+              <div className="max-w-md mx-auto p-4 rounded-[12px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-left text-xs space-y-2">
+                <div className="flex justify-between border-b border-[#E2D5C5] dark:border-[#3A2C23] pb-2">
+                  <span className="text-[#877568]">Event</span>
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC] capitalize">{submittedData.event_type}</span>
                 </div>
-                <div className="flex justify-between border-b border-[#E4E2DE] dark:border-[#302936] pb-2">
-                  <span className="text-[#85818A]">Guest Count</span>
-                  <span className="font-bold text-[#17151A] dark:text-[#FAF8FC]">{submittedData.guest_count} attendees</span>
+                <div className="flex justify-between border-b border-[#E2D5C5] dark:border-[#3A2C23] pb-2">
+                  <span className="text-[#877568]">Guest Count</span>
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC]">{submittedData.guest_count} attendees</span>
                 </div>
-                <div className="flex justify-between border-b border-[#E4E2DE] dark:border-[#302936] pb-2">
-                  <span className="text-[#85818A]">Services Requested</span>
-                  <span className="font-bold text-[#17151A] dark:text-[#FAF8FC]">{submittedData.services_needed.length} categories</span>
+                <div className="flex justify-between border-b border-[#E2D5C5] dark:border-[#3A2C23] pb-2">
+                  <span className="text-[#877568]">Services Requested</span>
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC]">{submittedData.services_needed.length} categories</span>
                 </div>
                 <div className="flex justify-between pt-1">
-                  <span className="text-[#85818A]">Status</span>
+                  <span className="text-[#877568]">Status</span>
                   <span className="font-bold text-[#22C55E] flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     {submittedData.status}
@@ -621,10 +663,21 @@ export default function PlanningWizardModal({
               </div>
 
               <div className="pt-2 flex flex-col sm:flex-row justify-center gap-3">
+                {submittedData.quoteRedirectUrl && (
+                  <a
+                    href={submittedData.quoteRedirectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-11 px-6 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-sm font-semibold transition-all shadow-sm inline-flex items-center justify-center gap-2"
+                  >
+                    <span>Send Quote Brief to Office</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-11 px-6 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-sm font-semibold transition-all shadow-sm"
+                  className="h-11 px-6 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] bg-[#FFFDF9] dark:bg-[#221914] hover:bg-[#F3EBE0] dark:hover:bg-[#2C211B] text-[#1C1410] dark:text-[#FBF5EC] text-sm font-semibold transition-all"
                 >
                   Return to Homepage
                 </button>

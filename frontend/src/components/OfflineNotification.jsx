@@ -56,7 +56,7 @@ export default function OfflineNotification() {
     return (
       <div 
         role="alert" 
-        className="fixed top-0 left-0 right-0 z-50 bg-[#F05A5B] text-white px-4 py-2.5 shadow-md flex items-center justify-between transition-transform duration-300 animate-slide-down"
+        className="fixed top-0 left-0 right-0 z-50 bg-[#C9362B] text-white px-4 py-2.5 shadow-md flex items-center justify-between transition-transform duration-300 animate-slide-down"
       >
         <div className="flex items-center gap-2.5 max-w-4xl mx-auto text-xs sm:text-sm font-medium">
           <WifiOff className="w-4 h-4 shrink-0 animate-pulse" />

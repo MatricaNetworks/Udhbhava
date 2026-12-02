@@ -10,15 +10,17 @@ import {
   Compass,
   CheckCircle2,
   Search,
-  Filter
+  Filter,
+  ArrowUpRight
 } from 'lucide-react';
+import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80';
 
 export default function LocationBudgetPlanner({
   onApplyLocationAndBudget,
   currentLocation = 'Bengaluru',
-  currentBudget = '₹10,00,000 – ₹25,00,000'
+  currentBudget = 'Signature Production (Custom Quote)'
 }) {
   const [locationMode, setLocationMode] = useState('browse'); // 'browse' | 'custom'
   const [selectedCity, setSelectedCity] = useState(currentLocation);
@@ -424,30 +426,30 @@ export default function LocationBudgetPlanner({
     'Raipur, Chhattisgarh'
   ];
 
-  const budgetTiers = [
+  const productionTiers = [
     {
-      label: 'Under ₹3,00,000',
-      range: 'Under ₹3,00,000',
-      desc: 'Intimate birthdays, baby showers & private dinners',
+      label: 'Intimate Gathering',
+      range: 'Intimate Gathering (Custom Quote)',
+      desc: 'Private dinners, family milestones & compact setups',
       badge: 'Essential'
     },
     {
-      label: '₹3,00,000 – ₹10,00,000',
-      range: '₹3,00,000 - ₹10,00,000',
-      desc: 'Engagements, cocktail soirées & milestone parties',
+      label: 'Boutique Celebration',
+      range: 'Boutique Celebration (Custom Quote)',
+      desc: 'Engagements, cocktail soirées & curated themed events',
       badge: 'Popular'
     },
     {
-      label: '₹10,00,000 – ₹25,00,000',
-      range: '₹10,00,000 - ₹25,00,000',
-      desc: 'Signature single-day weddings, receptions & corporate galas',
+      label: 'Signature Production',
+      range: 'Signature Production (Custom Quote)',
+      desc: 'Weddings, university convocations & corporate galas',
       badge: 'Signature'
     },
     {
-      label: '₹25,00,000 – ₹50,00,000+',
-      range: '₹25,00,000 - ₹50,00,000+',
-      desc: 'Multi-day destination weddings & national industry conventions',
-      badge: 'Luxury'
+      label: 'Grand Turnkey Scale',
+      range: 'Grand Turnkey Scale (Custom Quote)',
+      desc: 'Multi-day celebrations, arenas & custom pavilion builds',
+      badge: 'Flagship'
     }
   ];
 
@@ -474,22 +476,23 @@ export default function LocationBudgetPlanner({
   };
 
   return (
-    <section id="location-budget" className="py-16 md:py-24 bg-[#FFFFFF] dark:bg-[#0D0B10] border-b border-[#E4E2DE] dark:border-[#302936] transition-colors">
+    <section id="location-budget" className="py-16 md:py-24 bg-[#FAF5EE] dark:bg-[#110C09] border-b border-[#E2D5C5] dark:border-[#3A2C23] transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6] text-xs font-bold tracking-wider uppercase mb-3 border border-[#7C3AED]/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
-            <span>PAN-INDIA DESTINATIONS & BUDGET ALIGNMENT</span>
+          <div className="inline-flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] uppercase text-[#D94204] dark:text-[#FA5A0F] mb-3">
+            <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
+            <span>Destinations &amp; Production Scope</span>
+            <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
           </div>
 
-          <h2 className="section-headline text-[#17151A] dark:text-[#FAF8FC] font-display">
-            Where in India is your celebration?
+          <h2 className="section-headline text-[#1C1410] dark:text-[#FBF5EC]">
+            Where is your <span className="italic text-[#D94204] dark:text-[#FA5A0F]">celebration?</span>
           </h2>
 
-          <p className="text-base md:text-lg text-[#57545C] dark:text-[#C8C2CE] mt-2">
-            Select any major destination across India, or enter your exact chosen city, area, or venue, and set your target budget.
+          <p className="text-base md:text-lg text-[#57483E] dark:text-[#D4C4B4] mt-2">
+            Select your city or enter your exact venue and choose your production scale — custom quotations are prepared on consultation.
           </p>
         </div>
 
@@ -500,13 +503,13 @@ export default function LocationBudgetPlanner({
           <div className="lg:col-span-7 space-y-5">
 
             {/* Mode Switcher */}
-            <div className="flex flex-col min-[440px]:flex-row items-stretch min-[440px]:items-center gap-1.5 p-1.5 rounded-[12px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936]">
+            <div className="flex flex-col min-[440px]:flex-row items-stretch min-[440px]:items-center gap-1.5 p-1.5 rounded-[12px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23]">
               <button
                 type="button"
                 onClick={() => setLocationMode('browse')}
                 className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${locationMode === 'browse'
-                  ? 'bg-white dark:bg-[#211B28] text-[#7C3AED] dark:text-[#FAF8FC] shadow-sm'
-                  : 'text-[#57545C] dark:text-[#C8C2CE] hover:text-[#17151A] dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                  : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
                   }`}
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" />
@@ -517,8 +520,8 @@ export default function LocationBudgetPlanner({
                 type="button"
                 onClick={() => setLocationMode('custom')}
                 className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${locationMode === 'custom'
-                  ? 'bg-white dark:bg-[#211B28] text-[#7C3AED] dark:text-[#FAF8FC] shadow-sm'
-                  : 'text-[#57545C] dark:text-[#C8C2CE] hover:text-[#17151A] dark:hover:text-white'
+                  ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                  : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
                   }`}
               >
                 <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -547,8 +550,8 @@ export default function LocationBudgetPlanner({
                         type="button"
                         onClick={() => setActiveRegion(reg.id)}
                         className={`text-xs font-semibold px-3 py-1.5 rounded-[8px] whitespace-nowrap transition-colors ${activeRegion === reg.id
-                          ? 'bg-[#7C3AED] text-white shadow-sm'
-                          : 'bg-[#FAFAF8] dark:bg-[#1A1620] text-[#57545C] dark:text-[#C8C2CE] border border-[#E4E2DE] dark:border-[#302936]'
+                          ? 'bg-[#D94204] text-white shadow-sm'
+                          : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#57483E] dark:text-[#D4C4B4] border border-[#E2D5C5] dark:border-[#3A2C23]'
                           }`}
                       >
                         {reg.label}
@@ -558,13 +561,13 @@ export default function LocationBudgetPlanner({
 
                   {/* Search input */}
                   <div className="relative min-w-[180px]">
-                    <Search className="w-3.5 h-3.5 text-[#85818A] absolute left-3 top-2.5" />
+                    <Search className="w-3.5 h-3.5 text-[#877568] absolute left-3 top-2.5" />
                     <input
                       type="text"
                       value={searchFilter}
                       onChange={(e) => setSearchFilter(e.target.value)}
                       placeholder="Search Indian destination..."
-                      className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] placeholder-[#85818A] focus:border-[#7C3AED]"
+                      className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] placeholder-[#877568] focus:border-[#D94204]"
                     />
                   </div>
                 </div>
@@ -580,8 +583,8 @@ export default function LocationBudgetPlanner({
                         role="button"
                         tabIndex={0}
                         className={`group relative rounded-[14px] overflow-hidden aspect-[4/3] cursor-pointer border transition-all ${isSelected
-                          ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/40 shadow-md'
-                          : 'border-[#E4E2DE] dark:border-[#302936] hover:border-[#7C3AED]/40'
+                          ? 'border-[#D94204] ring-2 ring-[#D94204]/40 shadow-md'
+                          : 'border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
                           }`}
                       >
                         <img
@@ -602,7 +605,7 @@ export default function LocationBudgetPlanner({
                               {dest.state}
                             </span>
                             {isSelected && (
-                              <span className="w-5 h-5 rounded-full bg-[#7C3AED] text-white flex items-center justify-center shadow-sm">
+                              <span className="w-5 h-5 rounded-full bg-[#D94204] text-white flex items-center justify-center shadow-sm">
                                 <Check className="w-3 h-3" />
                               </span>
                             )}
@@ -621,7 +624,7 @@ export default function LocationBudgetPlanner({
                   })}
                 </div>
 
-                <div className="text-[11px] text-[#85818A] dark:text-[#96909C] flex items-center gap-1.5">
+                <div className="text-[11px] text-[#877568] dark:text-[#9E8B7C] flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
                   <span>Have an exact local area or venue chosen? Switch to "I Have a Location Chosen".</span>
                 </div>
@@ -630,40 +633,40 @@ export default function LocationBudgetPlanner({
 
             {/* CUSTOM MODE: Specific Location Chosen */}
             {locationMode === 'custom' && (
-              <div className="p-6 rounded-[16px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] space-y-4">
+              <div className="p-6 rounded-[16px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-[8px] bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6] flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center">
                     <Navigation className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-[#17151A] dark:text-[#FAF8FC]">
+                    <h4 className="text-sm font-bold text-[#1C1410] dark:text-[#FBF5EC]">
                       Your Chosen Location Within India
                     </h4>
-                    <p className="text-xs text-[#85818A] dark:text-[#96909C]">
+                    <p className="text-xs text-[#877568] dark:text-[#9E8B7C]">
                       Specify your city, neighborhood, resort or home address anywhere across India
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE]">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4]">
                     City, Area, or Specific Venue Name (India)
                   </label>
                   <div className="relative">
-                    <MapPin className="w-4 h-4 text-[#85818A] absolute left-3.5 top-3.5" />
+                    <MapPin className="w-4 h-4 text-[#877568] absolute left-3.5 top-3.5" />
                     <input
                       type="text"
                       value={customLocation}
                       onChange={(e) => setCustomLocation(e.target.value)}
                       placeholder="e.g. Sadashivnagar, Bengaluru or Taj West End or Juhu, Mumbai"
-                      className="w-full h-11 pl-10 pr-4 rounded-[10px] bg-white dark:bg-[#141118] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                      className="w-full h-11 pl-10 pr-4 rounded-[10px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                     />
                   </div>
                 </div>
 
                 {/* Popular Indian Neighborhoods & Hubs */}
                 <div className="space-y-2 pt-2">
-                  <span className="text-xs font-semibold text-[#85818A] dark:text-[#96909C] block">
+                  <span className="text-xs font-semibold text-[#877568] dark:text-[#9E8B7C] block">
                     Quick-pick popular event hubs in India:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -672,7 +675,7 @@ export default function LocationBudgetPlanner({
                         key={area}
                         type="button"
                         onClick={() => setCustomLocation(area)}
-                        className="px-2.5 py-1 rounded-[6px] bg-white dark:bg-[#211B28] border border-[#E4E2DE] dark:border-[#302936] text-[11px] text-[#57545C] dark:text-[#C8C2CE] hover:border-[#7C3AED]"
+                        className="px-2.5 py-1 rounded-[6px] bg-white dark:bg-[#2C211B] border border-[#E2D5C5] dark:border-[#3A2C23] text-[11px] text-[#57483E] dark:text-[#D4C4B4] hover:border-[#D94204]"
                       >
                         {area}
                       </button>
@@ -680,7 +683,7 @@ export default function LocationBudgetPlanner({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-[8px] bg-white dark:bg-[#141118] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#57545C] dark:text-[#C8C2CE] flex items-center gap-2">
+                <div className="p-3 rounded-[8px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#57483E] dark:text-[#D4C4B4] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" />
                   <span>Udhbhava concierges operate across all 28 States and 8 Union Territories in India.</span>
                 </div>
@@ -688,12 +691,12 @@ export default function LocationBudgetPlanner({
             )}
 
             {/* Guest Scale */}
-            <div className="p-5 rounded-[16px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936]">
+            <div className="p-5 rounded-[16px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23]">
               <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE]">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4]">
                   Expected Guest Scale
                 </label>
-                <span className="text-sm font-bold text-[#7C3AED] dark:text-[#8B5CF6]">
+                <span className="text-sm font-bold text-[#D94204] dark:text-[#FA5A0F]">
                   {guestScale} Attendees
                 </span>
               </div>
@@ -704,9 +707,9 @@ export default function LocationBudgetPlanner({
                 step="10"
                 value={guestScale}
                 onChange={(e) => setGuestScale(Number(e.target.value))}
-                className="w-full accent-[#7C3AED] h-2 bg-[#E4E2DE] dark:bg-[#302936] rounded-lg cursor-pointer"
+                className="w-full accent-[#D94204] h-2 bg-[#E2D5C5] dark:bg-[#3A2C23] rounded-lg cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-[#85818A] dark:text-[#96909C] mt-1">
+              <div className="flex justify-between text-[11px] text-[#877568] dark:text-[#9E8B7C] mt-1">
                 <span>20 (Intimate)</span>
                 <span>250 (Medium)</span>
                 <span>1,000+ (Grand Banquet)</span>
@@ -715,17 +718,17 @@ export default function LocationBudgetPlanner({
 
           </div>
 
-          {/* Right Column: Target Budget & Selection Overview */}
+          {/* Right Column: Production Scale & Selection Overview */}
           <div className="lg:col-span-5 space-y-6">
 
-            {/* Target Budget Tiers */}
+            {/* Production Scale Tiers */}
             <div className="space-y-2.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE]">
-                Select Target Budget Range (INR)
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4]">
+                Select Event Production Scale
               </label>
 
               <div className="space-y-2">
-                {budgetTiers.map((tier) => {
+                {productionTiers.map((tier) => {
                   const isSelected = selectedBudget === tier.range;
                   return (
                     <button
@@ -733,25 +736,25 @@ export default function LocationBudgetPlanner({
                       type="button"
                       onClick={() => setSelectedBudget(tier.range)}
                       className={`w-full p-3.5 rounded-[12px] text-left border transition-all flex items-center justify-between ${isSelected
-                        ? 'bg-white dark:bg-[#211B28] border-[#7C3AED] ring-1 ring-[#7C3AED]/30 shadow-sm'
-                        : 'bg-[#FAFAF8] dark:bg-[#1A1620] border-[#E4E2DE] dark:border-[#302936] hover:border-[#7C3AED]/40'
+                        ? 'bg-[#FFFDF9] dark:bg-[#2C211B] border-[#D94204] ring-1 ring-[#D94204]/30 shadow-sm'
+                        : 'bg-[#F3EBE0] dark:bg-[#221914] border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
                         }`}
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#17151A] dark:text-[#FAF8FC]">
+                          <span className="text-sm font-bold text-[#1C1410] dark:text-[#FBF5EC]">
                             {tier.label}
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6]">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F]">
                             {tier.badge}
                           </span>
                         </div>
-                        <p className="text-xs text-[#85818A] dark:text-[#96909C] mt-0.5">
+                        <p className="text-xs text-[#877568] dark:text-[#9E8B7C] mt-0.5">
                           {tier.desc}
                         </p>
                       </div>
 
-                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ml-3 ${isSelected ? 'bg-[#7C3AED] border-[#7C3AED] text-white' : 'border-[#85818A]'
+                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ml-3 ${isSelected ? 'bg-[#D94204] border-[#D94204] text-white' : 'border-[#877568]'
                         }`}>
                         {isSelected && <Check className="w-3 h-3" />}
                       </div>
@@ -761,54 +764,78 @@ export default function LocationBudgetPlanner({
               </div>
             </div>
 
-            {/* Live Chosen Location & Budget Summary Card */}
-            <div className="p-6 rounded-[16px] bg-white dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] shadow-sm space-y-4">
+            {/* Live Chosen Location & Scope Summary Card */}
+            <div className="p-6 rounded-[16px] bg-[#FFFDF9] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#7C3AED] dark:text-[#8B5CF6]">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#D94204] dark:text-[#FA5A0F]">
                   Active Event Scope
                 </span>
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  India Ready
+                  Custom Quote
                 </span>
               </div>
 
-              <div className="space-y-2.5 pt-1 border-t border-[#F1F1EF] dark:border-[#211B28]">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#85818A]">Celebration Destination:</span>
-                  <span className="font-bold text-[#17151A] dark:text-[#FAF8FC] flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#7C3AED]" />
-                    {effectiveLocation} (India)
+              <div className="space-y-2.5 pt-1 border-t border-[#EAE0D2] dark:border-[#2C211B]">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-[#877568]">Celebration Destination:</span>
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC] flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#D94204]" />
+                    {effectiveLocation}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#85818A]">Target Budget:</span>
-                  <span className="font-bold text-[#7C3AED] dark:text-[#8B5CF6]">
-                    {selectedBudget}
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-[#877568]">Production Tier:</span>
+                  <span className="font-bold text-[#D94204] dark:text-[#FA5A0F] text-right">
+                    {selectedBudget.replace(' (Custom Quote)', '')}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#85818A]">Estimated Scale:</span>
-                  <span className="font-bold text-[#17151A] dark:text-[#FAF8FC]">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-[#877568]">Estimated Scale:</span>
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC]">
                     ~{guestScale} Guests
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-[#877568]">Pricing:</span>
+                  <span className="font-semibold text-[#57483E] dark:text-[#D4C4B4]">
+                    Tailored on Consultation
                   </span>
                 </div>
               </div>
 
-              {/* Action Button */}
-              <button
-                type="button"
-                onClick={handleApply}
-                className="w-full py-3.5 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
-              >
-                <span>Plan Event in {effectiveLocation}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              {/* Action Buttons */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={handleApply}
+                  className="w-full py-3.5 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
+                >
+                  <span>Build Full Event Brief for {effectiveLocation}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
 
-              <p className="text-[11px] text-center text-[#85818A] dark:text-[#96909C]">
-                Free concierge proposal · 100% Pan-India verified services
+                <a
+                  href={buildQuoteWhatsAppUrl({
+                    subject: `Event Quote — ${effectiveLocation}`,
+                    location: effectiveLocation,
+                    guestCount: guestScale,
+                    productionTier: selectedBudget
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] bg-[#FAF5EE] dark:bg-[#18110D] hover:border-[#D94204] text-[#1C1410] dark:text-[#FBF5EC] hover:text-[#D94204] dark:hover:text-[#FA5A0F] text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span>Request Direct Quote</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              <p className="text-[11px] text-center text-[#877568] dark:text-[#9E8B7C]">
+                Official pricing is tailored directly to your requirements &amp; venue
               </p>
             </div>
 

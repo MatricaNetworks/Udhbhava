@@ -36,19 +36,21 @@ export default function ServiceGrid({ services = [], categories = [], onExploreS
     : services.filter(s => s.category_slug === selectedCategory);
 
   return (
-    <section id="services" className="py-16 md:py-24 bg-[#FFFFFF] dark:bg-[#0D0B10] border-b border-[#E4E2DE] dark:border-[#302936] transition-colors">
+    <section id="services" className="py-16 md:py-24 bg-[#FAF5EE] dark:bg-[#110C09] border-b border-[#E2D5C5] dark:border-[#3A2C23] transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-[#7C3AED] dark:text-[#8B5CF6] mb-2">
-            <span>Everything Your Event Needs</span>
+          <div className="inline-flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] uppercase text-[#D94204] dark:text-[#FA5A0F] mb-3">
+            <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
+            <span>02 — Production Disciplines</span>
+            <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
           </div>
-          <h2 className="section-headline text-[#17151A] dark:text-[#FAF8FC] font-display">
-            Build your event your way.
+          <h2 className="section-headline text-[#1C1410] dark:text-[#FBF5EC]">
+            Build your event <span className="italic text-[#D94204] dark:text-[#FA5A0F]">your way.</span>
           </h2>
-          <p className="text-base md:text-lg text-[#57545C] dark:text-[#C8C2CE] mt-3">
-            Choose the services you need and bring everything together in one place.
+          <p className="text-base md:text-lg text-[#57483E] dark:text-[#D4C4B4] mt-3">
+            Commission individual master artisans or bring every discipline together under one roof.
           </p>
         </div>
 
@@ -58,8 +60,8 @@ export default function ServiceGrid({ services = [], categories = [], onExploreS
             onClick={() => setSelectedCategory('all')}
             className={`flex items-center gap-2 px-4 py-2 rounded-[10px] text-xs md:text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
               selectedCategory === 'all'
-                ? 'bg-[#7C3AED] text-white shadow-sm'
-                : 'bg-[#FAFAF8] dark:bg-[#1A1620] text-[#57545C] dark:text-[#C8C2CE] border border-[#E4E2DE] dark:border-[#302936] hover:bg-[#F1F1EF] dark:hover:bg-[#211B28]'
+                ? 'bg-[#D94204] text-white shadow-sm'
+                : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#57483E] dark:text-[#D4C4B4] border border-[#E2D5C5] dark:border-[#3A2C23] hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B]'
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -72,8 +74,8 @@ export default function ServiceGrid({ services = [], categories = [], onExploreS
               onClick={() => setSelectedCategory(cat.slug)}
               className={`flex items-center gap-2 px-4 py-2 rounded-[10px] text-xs md:text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
                 selectedCategory === cat.slug
-                  ? 'bg-[#7C3AED] text-white shadow-sm'
-                  : 'bg-[#FAFAF8] dark:bg-[#1A1620] text-[#57545C] dark:text-[#C8C2CE] border border-[#E4E2DE] dark:border-[#302936] hover:bg-[#F1F1EF] dark:hover:bg-[#211B28]'
+                  ? 'bg-[#D94204] text-white shadow-sm'
+                  : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#57483E] dark:text-[#D4C4B4] border border-[#E2D5C5] dark:border-[#3A2C23] hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B]'
               }`}
             >
               {getCategoryIcon(cat.icon_name)}

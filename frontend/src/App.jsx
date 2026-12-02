@@ -55,13 +55,13 @@ export default function App() {
   // Modals & Drawers state
   const [planningModalOpen, setPlanningModalOpen] = useState(false);
   const [userLocation, setUserLocation] = useState('Bengaluru');
-  const [userBudget, setUserBudget] = useState('₹10,00,000 – ₹25,00,000');
+  const [userBudget, setUserBudget] = useState('Signature Production (Custom Quote)');
   const [planningConfig, setPlanningConfig] = useState({
     eventType: 'wedding',
     guestCount: 200,
     services: ['venue', 'decoration', 'catering', 'photography'],
     location: 'Bengaluru',
-    budget: '₹10,00,000 – ₹25,00,000'
+    budget: 'Signature Production (Custom Quote)'
   });
 
   const [manageEventsOpen, setManageEventsOpen] = useState(false);
@@ -164,7 +164,7 @@ export default function App() {
   const handleApplyLocationAndBudget = ({ location, budget, guestCount }) => {
     setUserLocation(location);
     setUserBudget(budget);
-    showToast(`Destination set to ${location} with budget ${budget}`);
+    showToast(`Event brief set for ${location} (${budget.replace(' (Custom Quote)', '')})`);
     handleOpenPlanning('wedding', guestCount, null, location, budget);
   };
 
@@ -202,14 +202,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#0D0B10] text-[#17151A] dark:text-[#FAF8FC] font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF5EE] dark:bg-[#110C09] text-[#1C1410] dark:text-[#FBF5EC] font-sans transition-colors duration-200">
 
       {/* Offline Status Detector & Notification */}
       <OfflineNotification />
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-24 right-4 z-50 p-4 rounded-[12px] bg-[#17151A] dark:bg-white text-white dark:text-[#17151A] shadow-2xl flex items-center gap-3 border border-white/10 dark:border-black/10 animate-fade-in text-xs font-semibold">
+        <div className="fixed top-24 right-4 z-50 p-4 rounded-[12px] bg-[#1C1410] dark:bg-white text-white dark:text-[#1C1410] shadow-2xl flex items-center gap-3 border border-white/10 dark:border-black/10 animate-fade-in text-xs font-semibold">
           <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
           <span>{toast}</span>
         </div>
@@ -303,18 +303,18 @@ export default function App() {
       <Footer onSelectEventType={handleSelectEventType} />
 
       {/* Mobile Sticky Planning Bar (Section 32) */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#0D0B10]/95 backdrop-blur-md border-t border-[#E4E2DE] dark:border-[#302936] flex items-center justify-between shadow-lg">
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#110C09]/95 backdrop-blur-md border-t border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between shadow-lg">
         <div>
-          <span className="text-[10px] uppercase font-bold tracking-wider text-[#85818A] dark:text-[#96909C] block">
+          <span className="text-[10px] uppercase font-bold tracking-wider text-[#877568] dark:text-[#9E8B7C] block">
             What are you planning?
           </span>
-          <span className="text-xs font-bold text-[#17151A] dark:text-[#FAF8FC]">
+          <span className="text-xs font-bold text-[#1C1410] dark:text-[#FBF5EC]">
             Bring it together
           </span>
         </div>
         <button
           onClick={() => handleOpenPlanning('wedding')}
-          className="h-10 px-5 rounded-[10px] bg-[#7C3AED] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-95"
+          className="h-10 px-5 rounded-[10px] bg-[#D94204] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm active:scale-95"
         >
           <span>Start Planning</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -339,11 +339,6 @@ export default function App() {
         onClose={() => setManageEventsOpen(false)}
         requests={planningRequests}
         onPlanNewEvent={() => handleOpenPlanning('wedding')}
-        currentUser={currentUser}
-        onOpenAuth={(tab) => {
-          setAuthTab(tab || 'user');
-          setAuthModalOpen(true);
-        }}
         currentUser={currentUser}
         onOpenAuth={(tab) => {
           setAuthTab(tab || 'user');
@@ -378,7 +373,6 @@ export default function App() {
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         initialTab={authTab}
-        onLoginSuccess={handleLoginSuccess}
         onLoginSuccess={handleLoginSuccess}
       />
 

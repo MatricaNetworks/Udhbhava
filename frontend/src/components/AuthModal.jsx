@@ -183,19 +183,19 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 transition-all">
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#141118] rounded-[20px] sm:rounded-[24px] shadow-2xl border border-[#E4E2DE] dark:border-[#302936] overflow-hidden my-4 sm:my-8 max-h-[92vh] flex flex-col animate-fade-in">
+      <div className="relative w-full max-w-lg bg-white dark:bg-[#18110D] rounded-[20px] sm:rounded-[24px] shadow-2xl border border-[#E2D5C5] dark:border-[#3A2C23] overflow-hidden my-4 sm:my-8 max-h-[92vh] flex flex-col animate-fade-in">
         
         {/* Header - Compact & Responsive */}
-        <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#E4E2DE] dark:border-[#302936] flex items-center justify-between shrink-0">
+        <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-[8px] bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div className="truncate">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#85818A] dark:text-[#96909C] block truncate">
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#877568] dark:text-[#9E8B7C] block truncate">
                 Udhbhava Access Studio
               </span>
-              <h3 className="text-sm sm:text-base font-bold font-display text-[#17151A] dark:text-[#FAF8FC] truncate">
+              <h3 className="text-sm sm:text-base font-bold font-display text-[#1C1410] dark:text-[#FBF5EC] truncate">
                 {loggedInProfile 
                   ? "Authentication Verified" 
                   : otpSent 
@@ -212,7 +212,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
               onClose();
               handleReset();
             }}
-            className="p-2 rounded-full text-[#85818A] hover:text-[#17151A] dark:hover:text-white hover:bg-[#F1F1EF] dark:hover:bg-[#211B28] transition-colors shrink-0"
+            className="p-2 rounded-full text-[#877568] hover:text-[#1C1410] dark:hover:text-white hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B] transition-colors shrink-0"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -229,14 +229,14 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                 <UserCheck className="w-7 h-7" />
               </div>
               <div>
-                <h4 className="text-lg sm:text-xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+                <h4 className="text-lg sm:text-xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                   {loggedInProfile.role === 'vendor' ? "Welcome, Vendor Partner!" : "Welcome Back, Host!"}
                 </h4>
-                <p className="text-xs sm:text-sm text-[#57545C] dark:text-[#C8C2CE] mt-1 break-words">
-                  Logged in as <strong className="text-[#17151A] dark:text-[#FAF8FC]">{loggedInProfile.company_name || loggedInProfile.name}</strong>
+                <p className="text-xs sm:text-sm text-[#57483E] dark:text-[#D4C4B4] mt-1 break-words">
+                  Logged in as <strong className="text-[#1C1410] dark:text-[#FBF5EC]">{loggedInProfile.company_name || loggedInProfile.name}</strong>
                 </p>
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs font-mono text-[#7C3AED] dark:text-[#8B5CF6]">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs font-mono text-[#D94204] dark:text-[#FA5A0F]">
                 <ShieldCheck className="w-4 h-4 text-[#22C55E]" />
                 <span>ID: #{loggedInProfile.id} · Role: {loggedInProfile.role.toUpperCase()}</span>
               </div>
@@ -245,16 +245,16 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
             /* EMAIL OTP VERIFICATION SCREEN (100% Email OTP) */
             <form onSubmit={handleVerifyOtp} className="space-y-4 sm:space-y-5">
               <div className="text-center pb-1">
-                <div className="w-12 h-12 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] dark:text-[#8B5CF6] flex items-center justify-center mx-auto mb-2">
+                <div className="w-12 h-12 rounded-full bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center mx-auto mb-2">
                   <KeyRound className="w-6 h-6" />
                 </div>
-                <h4 className="text-base font-bold text-[#17151A] dark:text-[#FAF8FC]">
+                <h4 className="text-base font-bold text-[#1C1410] dark:text-[#FBF5EC]">
                   Check Your Inbox
                 </h4>
-                <p className="text-xs text-[#57545C] dark:text-[#C8C2CE] mt-1">
+                <p className="text-xs text-[#57483E] dark:text-[#D4C4B4] mt-1">
                   We've sent a 6-digit verification passcode directly to your email:
                 </p>
-                <span className="text-xs sm:text-sm font-bold text-[#7C3AED] dark:text-[#8B5CF6] font-mono break-all mt-1 block">
+                <span className="text-xs sm:text-sm font-bold text-[#D94204] dark:text-[#FA5A0F] font-mono break-all mt-1 block">
                   {pendingEmail}
                 </span>
               </div>
@@ -263,10 +263,10 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
               {demoOtp && (
                 <div 
                   onClick={() => setOtp(demoOtp)}
-                  className="cursor-pointer p-2.5 sm:p-3 rounded-[12px] bg-[#7C3AED]/10 border border-[#7C3AED]/30 text-center hover:bg-[#7C3AED]/15 transition-colors"
+                  className="cursor-pointer p-2.5 sm:p-3 rounded-[12px] bg-[#D94204]/10 border border-[#D94204]/30 text-center hover:bg-[#D94204]/15 transition-colors"
                   title="Click to auto-fill"
                 >
-                  <span className="text-[11px] sm:text-xs font-medium text-[#7C3AED] dark:text-[#8B5CF6] flex items-center justify-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] sm:text-xs font-medium text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center gap-1.5 flex-wrap">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Email OTP: <strong className="font-mono text-sm tracking-widest">{demoOtp}</strong> (Click to auto-fill)</span>
                   </span>
@@ -274,7 +274,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
               )}
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1.5 text-center">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5 text-center">
                   Enter 6-Digit Email Code
                 </label>
                 <input
@@ -285,12 +285,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder="• • • • • •"
-                  className="w-full h-12 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-center font-mono text-xl sm:text-2xl tracking-[0.4em] sm:tracking-[0.5em] text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                  className="w-full h-12 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-center font-mono text-xl sm:text-2xl tracking-[0.4em] sm:tracking-[0.5em] text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                 />
               </div>
 
               {errorMsg && (
-                <div className="text-xs text-[#F05A5B] bg-[#F05A5B]/10 p-2.5 rounded-[8px] border border-[#F05A5B]/20 text-center">
+                <div className="text-xs text-[#C9362B] bg-[#C9362B]/10 p-2.5 rounded-[8px] border border-[#C9362B]/20 text-center">
                   {errorMsg}
                 </div>
               )}
@@ -298,7 +298,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-11 sm:h-12 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full h-11 sm:h-12 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isLoading ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
@@ -310,11 +310,11 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                 )}
               </button>
 
-              <div className="pt-2 flex items-center justify-between text-xs text-[#85818A] dark:text-[#96909C]">
+              <div className="pt-2 flex items-center justify-between text-xs text-[#877568] dark:text-[#9E8B7C]">
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="hover:text-[#17151A] dark:hover:text-white flex items-center gap-1 py-1"
+                  className="hover:text-[#1C1410] dark:hover:text-white flex items-center gap-1 py-1"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Change Email</span>
@@ -322,7 +322,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                 <button
                   type="button"
                   onClick={activeTab === 'user' ? handleUserSendOtp : handleVendorSendOtp}
-                  className="text-[#7C3AED] dark:text-[#8B5CF6] hover:underline py-1 font-semibold"
+                  className="text-[#D94204] dark:text-[#FA5A0F] hover:underline py-1 font-semibold"
                 >
                   Resend OTP to Email
                 </button>
@@ -333,7 +333,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
             <div className="space-y-4 sm:space-y-5">
               
               {/* Top Navigation Tabs - Touch & Narrow Screen Friendly */}
-              <div className="grid grid-cols-2 p-1 rounded-[12px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936]">
+              <div className="grid grid-cols-2 p-1 rounded-[12px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23]">
                 <button
                   type="button"
                   onClick={() => {
@@ -342,8 +342,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   }}
                   className={`py-2.5 px-2 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 truncate ${
                     activeTab === 'user'
-                      ? 'bg-white dark:bg-[#211B28] text-[#7C3AED] dark:text-[#FAF8FC] shadow-sm'
-                      : 'text-[#85818A] hover:text-[#17151A] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                      : 'text-[#877568] hover:text-[#1C1410] dark:hover:text-white'
                   }`}
                 >
                   <User className="w-3.5 h-3.5 shrink-0" />
@@ -358,8 +358,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   }}
                   className={`py-2.5 px-2 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 truncate ${
                     activeTab === 'vendor'
-                      ? 'bg-white dark:bg-[#211B28] text-[#7C3AED] dark:text-[#FAF8FC] shadow-sm'
-                      : 'text-[#85818A] hover:text-[#17151A] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                      : 'text-[#877568] hover:text-[#1C1410] dark:hover:text-white'
                   }`}
                 >
                   <Building2 className="w-3.5 h-3.5 shrink-0" />
@@ -371,11 +371,11 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
               {activeTab === 'user' ? (
                 <form onSubmit={handleUserSendOtp} className="space-y-3.5 sm:space-y-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                       Email Address * (For OTP Code)
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[#85818A] absolute left-3 top-3.5" />
+                      <Mail className="w-4 h-4 text-[#877568] absolute left-3 top-3.5" />
                       <input
                         type="email"
                         required
@@ -383,14 +383,14 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                         value={userEmail}
                         onChange={(e) => setUserEmail(e.target.value)}
                         placeholder="siddharth@example.com"
-                        className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                        className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                         Full Name (Optional)
                       </label>
                       <input
@@ -398,12 +398,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                         value={userName}
                         onChange={(e) => setUserName(e.target.value)}
                         placeholder="Siddharth Varma"
-                        className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                        className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                         Phone (Optional)
                       </label>
                       <input
@@ -411,17 +411,17 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                         value={userPhone}
                         onChange={(e) => setUserPhone(e.target.value)}
                         placeholder="+91 98765 43210"
-                        className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                        className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                       />
                     </div>
                   </div>
 
-                  <p className="text-[11px] text-[#85818A] dark:text-[#96909C] leading-relaxed">
+                  <p className="text-[11px] text-[#877568] dark:text-[#9E8B7C] leading-relaxed">
                     100% passwordless security. We dispatch a 6-digit verification code directly to your email. No password to remember.
                   </p>
 
                   {errorMsg && (
-                    <div className="text-xs text-[#F05A5B] bg-[#F05A5B]/10 p-2.5 rounded-[8px] border border-[#F05A5B]/20 text-center">
+                    <div className="text-xs text-[#C9362B] bg-[#C9362B]/10 p-2.5 rounded-[8px] border border-[#C9362B]/20 text-center">
                       {errorMsg}
                     </div>
                   )}
@@ -429,7 +429,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-11 sm:h-12 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px]"
+                    className="w-full h-11 sm:h-12 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px]"
                   >
                     {isLoading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
@@ -446,9 +446,9 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                 <form onSubmit={handleVendorSendOtp} className="space-y-3.5 sm:space-y-4">
                   
                   {/* Vendor Value Proposition & Free Tier Banner */}
-                  <div className="p-3 sm:p-4 rounded-[14px] bg-[#7C3AED]/10 dark:bg-[#7C3AED]/15 border border-[#7C3AED]/25 space-y-2">
+                  <div className="p-3 sm:p-4 rounded-[14px] bg-[#D94204]/10 dark:bg-[#D94204]/15 border border-[#D94204]/25 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-[#7C3AED] dark:text-[#8B5CF6] flex items-center gap-1.5 uppercase tracking-wider">
+                      <span className="text-xs font-bold text-[#D94204] dark:text-[#FA5A0F] flex items-center gap-1.5 uppercase tracking-wider">
                         <Sparkles className="w-3.5 h-3.5" />
                         Vendor Partner Privileges
                       </span>
@@ -457,11 +457,11 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                       </span>
                     </div>
 
-                    <p className="text-[11px] sm:text-xs text-[#57545C] dark:text-[#C8C2CE] leading-relaxed">
-                      You do <strong>not pay first</strong>. In our Free Tier, you receive your first <strong>3 event leads completely free</strong> (₹0). No payment gateways required.
+                    <p className="text-[11px] sm:text-xs text-[#57483E] dark:text-[#D4C4B4] leading-relaxed">
+                      Partner registration is complimentary with no upfront payment or payment gateways required. Our team reviews and activates verified event specialists directly.
                     </p>
 
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-[#17151A] dark:text-[#FAF8FC]">
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-[#1C1410] dark:text-[#FBF5EC]">
                       <div className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
                         <span className="truncate">3 Free Event Leads</span>
@@ -482,66 +482,66 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                       Company / Business Name *
                     </label>
                     <div className="relative">
-                      <Building2 className="w-4 h-4 text-[#85818A] absolute left-3 top-3.5" />
+                      <Building2 className="w-4 h-4 text-[#877568] absolute left-3 top-3.5" />
                       <input
                         type="text"
                         required
                         value={vendorCompany}
                         onChange={(e) => setVendorCompany(e.target.value)}
                         placeholder="e.g. Sanskriti Decorators & Florists"
-                        className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs sm:text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                        className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs sm:text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                         Business Email * (For OTP)
                       </label>
                       <div className="relative">
-                        <Mail className="w-4 h-4 text-[#85818A] absolute left-3 top-3.5" />
+                        <Mail className="w-4 h-4 text-[#877568] absolute left-3 top-3.5" />
                         <input
                           type="email"
                           required
                           value={vendorEmail}
                           onChange={(e) => setVendorEmail(e.target.value)}
                           placeholder="contact@sanskriti.com"
-                          className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs sm:text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                          className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs sm:text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                         Phone Number *
                       </label>
                       <div className="relative">
-                        <Phone className="w-4 h-4 text-[#85818A] absolute left-3 top-3.5" />
+                        <Phone className="w-4 h-4 text-[#877568] absolute left-3 top-3.5" />
                         <input
                           type="tel"
                           required
                           value={vendorPhone}
                           onChange={(e) => setVendorPhone(e.target.value)}
                           placeholder="+91 98220 12345"
-                          className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs sm:text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                          className="w-full h-11 pl-9 pr-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs sm:text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                         />
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                       Primary Service Category
                     </label>
                     <select
                       value={vendorCategory}
                       onChange={(e) => setVendorCategory(e.target.value)}
-                      className="w-full h-11 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs sm:text-sm text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED] outline-none"
+                      className="w-full h-11 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs sm:text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204] outline-none"
                     >
                       <option value="Decor & Floral Styling">Decor & Floral Styling</option>
                       <option value="Event Venues & Lawns">Event Venues & Lawns</option>
@@ -555,7 +555,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   </div>
 
                   {errorMsg && (
-                    <div className="text-xs text-[#F05A5B] bg-[#F05A5B]/10 p-2.5 rounded-[8px] border border-[#F05A5B]/20 text-center">
+                    <div className="text-xs text-[#C9362B] bg-[#C9362B]/10 p-2.5 rounded-[8px] border border-[#C9362B]/20 text-center">
                       {errorMsg}
                     </div>
                   )}
@@ -563,7 +563,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-11 sm:h-12 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px]"
+                    className="w-full h-11 sm:h-12 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs sm:text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 min-h-[44px]"
                   >
                     {isLoading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />

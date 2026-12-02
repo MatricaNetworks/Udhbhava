@@ -48,19 +48,19 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="relative w-full max-w-xl bg-white dark:bg-[#141118] rounded-[20px] shadow-2xl border border-[#E4E2DE] dark:border-[#302936] overflow-hidden">
+      <div className="relative w-full max-w-xl bg-white dark:bg-[#18110D] rounded-[20px] shadow-2xl border border-[#E2D5C5] dark:border-[#3A2C23] overflow-hidden">
         
         {/* Header */}
-        <div className="p-6 border-b border-[#E4E2DE] dark:border-[#302936] flex items-center justify-between">
+        <div className="p-6 border-b border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-[8px] bg-[#D9A441]/10 text-[#D9A441] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-[8px] bg-[#C78A2B]/10 text-[#C78A2B] flex items-center justify-center">
               <BriefcaseBusiness className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+              <h3 className="text-lg font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                 List Your Event Services
               </h3>
-              <p className="text-xs text-[#85818A] dark:text-[#96909C]">
+              <p className="text-xs text-[#877568] dark:text-[#9E8B7C]">
                 Join Udhbhava’s curated partner network for high-value events
               </p>
             </div>
@@ -68,7 +68,7 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
 
           <button
             onClick={onClose}
-            className="p-2 rounded-full text-[#85818A] hover:text-[#17151A] dark:hover:text-white hover:bg-[#F1F1EF] dark:hover:bg-[#211B28]"
+            className="p-2 rounded-full text-[#877568] hover:text-[#1C1410] dark:hover:text-white hover:bg-[#EAE0D2] dark:hover:bg-[#2C211B]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -81,15 +81,15 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
               <div className="w-14 h-14 rounded-full bg-[#22C55E]/10 text-[#22C55E] flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h4 className="text-xl font-bold font-display text-[#17151A] dark:text-[#FAF8FC]">
+              <h4 className="text-xl font-bold font-display text-[#1C1410] dark:text-[#FBF5EC]">
                 Application Submitted!
               </h4>
-              <p className="text-xs text-[#57545C] dark:text-[#C8C2CE] max-w-sm mx-auto">
+              <p className="text-xs text-[#57483E] dark:text-[#D4C4B4] max-w-sm mx-auto">
                 Our curation team reviews portfolio standards within 48 hours. We look forward to collaborating!
               </p>
               <button
                 onClick={onClose}
-                className="mt-4 px-6 py-2.5 rounded-[10px] bg-[#7C3AED] text-white text-xs font-semibold"
+                className="mt-4 px-6 py-2.5 rounded-[10px] bg-[#D94204] text-white text-xs font-semibold"
               >
                 Close
               </button>
@@ -98,7 +98,7 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Business / Studio Name *
                   </label>
                   <input
@@ -107,18 +107,18 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="e.g. Celestial Floral Artisans"
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Service Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-2.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   >
                     <option value="venues">Venue Owner / Manager</option>
                     <option value="decoration">Decor & Floral Design</option>
@@ -134,7 +134,7 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Contact Person Name *
                   </label>
                   <input
@@ -143,12 +143,12 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                     value={contactPerson}
                     onChange={(e) => setContactPerson(e.target.value)}
                     placeholder="e.g. Rohan Mehta"
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Primary City *
                   </label>
                   <input
@@ -157,14 +157,14 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="e.g. Bengaluru"
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Email Address *
                   </label>
                   <input
@@ -173,12 +173,12 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="studio@example.com"
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                     Phone Number *
                   </label>
                   <input
@@ -187,13 +187,13 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 00000"
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                    className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                   Portfolio / Website / Instagram Link
                 </label>
                 <input
@@ -201,12 +201,12 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                   value={portfolioUrl}
                   onChange={(e) => setPortfolioUrl(e.target.value)}
                   placeholder="https://instagram.com/yourhandle"
-                  className="w-full h-10 px-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                  className="w-full h-10 px-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#57545C] dark:text-[#C8C2CE] mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1">
                   Tell us about your services & past events
                 </label>
                 <textarea
@@ -214,7 +214,7 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Summary of experience, team size, equipment, notable past weddings/events..."
-                  className="w-full p-3 rounded-[10px] bg-[#FAFAF8] dark:bg-[#1A1620] border border-[#E4E2DE] dark:border-[#302936] text-xs text-[#17151A] dark:text-[#FAF8FC] focus:border-[#7C3AED]"
+                  className="w-full p-3 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                 />
               </div>
 
@@ -222,7 +222,7 @@ export default function VendorOnboardingModal({ isOpen, onClose }) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 rounded-[10px] bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] disabled:opacity-50 text-white text-xs font-semibold shadow-md transition-all flex items-center justify-center gap-2"
                 >
                   <span>{loading ? "Submitting Application..." : "Submit Partner Application"}</span>
                   <ArrowRight className="w-4 h-4" />
