@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
 import {
   MapPin,
-  IndianRupee,
-  Sparkles,
   ArrowRight,
   Check,
-  Building2,
   Navigation,
   Compass,
   CheckCircle2,
   Search,
-  Filter,
   ArrowUpRight
 } from 'lucide-react';
 import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
-const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80';
+const FALLBACK_IMAGE = '/destinations/bengaluru.jpg';
 
 export default function LocationBudgetPlanner({
   onApplyLocationAndBudget,
@@ -30,400 +26,185 @@ export default function LocationBudgetPlanner({
   const [activeRegion, setActiveRegion] = useState('all');
   const [searchFilter, setSearchFilter] = useState('');
 
-  // Comprehensive verified list of Indian event destinations across all regions of India
-  const allIndianDestinations = [
-    // South India
+  // Curated Karnataka-wide event destinations with authentic famous Karnataka landmark photography
+  const karnatakaDestinations = [
+    // Bengaluru & Old Mysuru
     {
       city: 'Bengaluru',
-      state: 'Karnataka',
-      region: 'south',
-      tag: 'Garden Villas & Modern Tech Luxury',
+      district: 'Old Mysuru',
+      region: 'old-mysuru',
+      tag: 'Vidhana Soudha, Palace Grounds & Convention Arenas',
       venuesCount: '160+ Venues',
-      image: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=600&q=80'
+      image: '/destinations/bengaluru.jpg'
     },
     {
-      city: 'Hyderabad',
-      state: 'Telangana',
-      region: 'south',
-      tag: 'Nizami Heritage Palaces & Charminar Courtyards',
-      venuesCount: '115+ Venues',
-      image: 'https://images.unsplash.com/photo-1572445271230-a78b5944a659?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Chennai',
-      state: 'Tamil Nadu',
-      region: 'south',
-      tag: 'East Coast Road Beach Resorts & Classical Mandapams',
-      venuesCount: '95+ Venues',
-      image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Kochi & Backwaters',
-      state: 'Kerala',
-      region: 'south',
-      tag: 'Lagoon Waterfronts, Houseboats & Coconut Groves',
-      venuesCount: '75+ Venues',
-      image: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Mysuru & Coorg',
-      state: 'Karnataka',
-      region: 'south',
-      tag: 'Coffee Estate Manors & Royal Heritage Halls',
-      venuesCount: '50+ Venues',
-      image: 'https://images.unsplash.com/photo-1590050752117-238cb0fb12b1?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Coimbatore & Tiruppur',
-      state: 'Tamil Nadu',
-      region: 'south',
-      tag: 'Western Ghat Foot-Hill Banquets & Modern Convention Centers',
-      venuesCount: '45+ Venues',
-      image: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Madurai',
-      state: 'Tamil Nadu',
-      region: 'south',
-      tag: 'Temple City Heritage Mandapams & Courtyard Lawns',
-      venuesCount: '40+ Venues',
-      image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Visakhapatnam',
-      state: 'Andhra Pradesh',
-      region: 'south',
-      tag: 'Bay of Bengal Beachfront Lawns & Coastal Banquets',
-      venuesCount: '40+ Venues',
-      image: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Vijayawada & Amaravati',
-      state: 'Andhra Pradesh',
-      region: 'south',
-      tag: 'Krishna River Waterfronts & Grand Convention Halls',
-      venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Thiruvananthapuram & Kovalam',
-      state: 'Kerala',
-      region: 'south',
-      tag: 'Cliff-Edge Arabian Sea Resorts & Travancore Heritage Halls',
-      venuesCount: '40+ Venues',
-      image: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Mangaluru & Udupi',
-      state: 'Karnataka',
-      region: 'south',
-      tag: 'Coastal Coconut Lawns & Traditional Coastal Mandapams',
-      venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Puducherry',
-      state: 'Puducherry (UT)',
-      region: 'south',
-      tag: 'French Colonial Mansions & Promenade Beach Lawns',
-      venuesCount: '30+ Venues',
-      image: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=600&q=80'
-    },
-
-    // West India
-    {
-      city: 'Mumbai',
-      state: 'Maharashtra',
-      region: 'west',
-      tag: 'Seafront 5-Star Banquets & High-Energy Soirées',
-      venuesCount: '145+ Venues',
-      image: 'https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Goa',
-      state: 'Goa (North & South)',
-      region: 'west',
-      tag: 'Beachside Resorts, Cliffside Lawns & Sunset decks',
-      venuesCount: '85+ Venues',
-      image: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Pune',
-      state: 'Maharashtra',
-      region: 'west',
-      tag: 'Boutique Farmhouses & Industrial Banquet Spaces',
-      venuesCount: '80+ Venues',
-      image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Ahmedabad & Gandhinagar',
-      state: 'Gujarat',
-      region: 'west',
-      tag: 'Grand Party Plots, Riverfront Lawns & Heritage Havelis',
-      venuesCount: '90+ Venues',
-      image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Surat',
-      state: 'Gujarat',
-      region: 'west',
-      tag: 'Diamond City Luxury Banquet Hubs & Tapi Riverside Plots',
-      venuesCount: '50+ Venues',
-      image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Vadodara & Rajkot',
-      state: 'Gujarat',
-      region: 'west',
-      tag: 'Gaekwad Royal Heritage Estates & Celebratory Party Lawns',
-      venuesCount: '45+ Venues',
-      image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Alibaug & Lonavala',
-      state: 'Maharashtra',
-      region: 'west',
-      tag: 'Private Luxury Villas & Sahyadri Mountain Estates',
-      venuesCount: '45+ Venues',
-      image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Nagpur & Nashik',
-      state: 'Maharashtra',
-      region: 'west',
-      tag: 'Vineyard Lawns, Wine Country Estates & Grand Central Banquets',
-      venuesCount: '45+ Venues',
-      image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=600&q=80'
-    },
-
-    // North India
-    {
-      city: 'Delhi NCR',
-      state: 'Delhi / Gurugram / Noida',
-      region: 'north',
-      tag: 'Palatial Chattarpur Farmhouses & Plenary Expo Halls',
-      venuesCount: '190+ Venues',
-      image: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Jaipur',
-      state: 'Rajasthan',
-      region: 'north',
-      tag: 'Regal Forts, Sandstone Havelis & Royal Processions',
-      venuesCount: '95+ Venues',
-      image: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Udaipur',
-      state: 'Rajasthan',
-      region: 'north',
-      tag: 'Lake Pichola Palaces & Romantic Island Celebrations',
+      city: 'Mysuru',
+      district: 'Old Mysuru',
+      region: 'old-mysuru',
+      tag: 'Royal Heritage Palaces, Courtyards & Grand Mandapas',
       venuesCount: '65+ Venues',
-      image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80'
+      image: '/destinations/mysuru.jpg'
     },
     {
-      city: 'Jodhpur & Jaisalmer',
-      state: 'Rajasthan',
-      region: 'north',
-      tag: 'Mehrangarh Fort Vistas & Golden Sand Dune Camps',
+      city: 'Kabini & Nagarhole',
+      district: 'Old Mysuru',
+      region: 'old-mysuru',
+      tag: 'Luxury Backwater Lodges & Riverside Celebrations',
+      venuesCount: '20+ Venues',
+      image: '/destinations/kabini.jpg'
+    },
+    {
+      city: 'Hassan & Belur',
+      district: 'Old Mysuru',
+      region: 'old-mysuru',
+      tag: 'Hoysala Heritage Estates & Traditional Convention Halls',
+      venuesCount: '25+ Venues',
+      image: '/destinations/hassan.jpg'
+    },
+    {
+      city: 'Tumakuru',
+      district: 'Old Mysuru',
+      region: 'old-mysuru',
+      tag: 'Devarayanadurga Foothills & Large Open-Air Grounds',
+      venuesCount: '25+ Venues',
+      image: '/destinations/tumakuru.jpg'
+    },
+
+    // Malnad & Western Ghats
+    {
+      city: 'Coorg (Kodagu)',
+      district: 'Malnad',
+      region: 'malnad',
+      tag: 'Misty Coffee Estate Resorts & Luxury Hilltop Villas',
+      venuesCount: '40+ Venues',
+      image: '/destinations/coorg.jpg'
+    },
+    {
+      city: 'Chikkamagaluru',
+      district: 'Malnad',
+      region: 'malnad',
+      tag: 'Western Ghats Coffee Plantations & Boutique Retreats',
+      venuesCount: '35+ Venues',
+      image: '/destinations/chikkamagaluru.jpg'
+    },
+    {
+      city: 'Shivamogga',
+      district: 'Malnad',
+      region: 'malnad',
+      tag: 'Jog Falls Malnad Retreats, Cultural Stages & Estates',
+      venuesCount: '30+ Venues',
+      image: '/destinations/shivamogga.jpg'
+    },
+    {
+      city: 'Sakleshpur',
+      district: 'Malnad',
+      region: 'malnad',
+      tag: 'Manjarabad Hilltop Estates & Intimate Celebrations',
+      venuesCount: '25+ Venues',
+      image: '/destinations/sakleshpur.jpg'
+    },
+
+    // Coastal Karnataka
+    {
+      city: 'Mangaluru',
+      district: 'Coastal Karnataka',
+      region: 'coastal',
+      tag: 'Panambur Coastal Resorts, Convention Halls & Lawns',
       venuesCount: '55+ Venues',
-      image: 'https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=600&q=80'
+      image: '/destinations/mangaluru.jpg'
     },
     {
-      city: 'Agra & Mathura',
-      state: 'Uttar Pradesh',
+      city: 'Udupi & Manipal',
+      district: 'Coastal Karnataka',
+      region: 'coastal',
+      tag: 'Malpe Coastline, University Halls & Heritage Venues',
+      venuesCount: '40+ Venues',
+      image: '/destinations/udupi.jpg'
+    },
+    {
+      city: 'Gokarna & Karwar',
+      district: 'Coastal Karnataka',
+      region: 'coastal',
+      tag: 'Om Beach Cliffside Resorts & Sunset Coastal Soirées',
+      venuesCount: '20+ Venues',
+      image: '/destinations/gokarna.jpg'
+    },
+
+    // North Karnataka
+    {
+      city: 'Hubballi–Dharwad',
+      district: 'North Karnataka',
       region: 'north',
-      tag: 'Mughal Architectural Terraces & Heritage Banquets',
+      tag: 'Unkal Lakefront Venues, Convention Centres & Lawns',
       venuesCount: '45+ Venues',
-      image: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=600&q=80'
+      image: '/destinations/hubballi.jpg'
     },
     {
-      city: 'Amritsar & Punjab',
-      state: 'Punjab / Haryana',
+      city: 'Belagavi',
+      district: 'North Karnataka',
       region: 'north',
-      tag: 'Golden City Heritage Haveli Lawns & Sangeet Resorts',
-      venuesCount: '70+ Venues',
-      image: 'https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Chandigarh & Mohali',
-      state: 'Chandigarh (UT) / Punjab',
-      region: 'north',
-      tag: 'Modern Architectural Lawns & Shivalik Hill Resorts',
-      venuesCount: '60+ Venues',
-      image: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Dehradun, Mussoorie & Rishikesh',
-      state: 'Uttarakhand',
-      region: 'north',
-      tag: 'Ganga Riverside Lawns & Pine Ridge Sanctuaries',
-      venuesCount: '50+ Venues',
-      image: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Shimla & Manali',
-      state: 'Himachal Pradesh',
-      region: 'north',
-      tag: 'Snow-Capped Cedar Glades & Colonial Cottages',
+      tag: 'Resort Estates, Executive Summits & Grand Grounds',
       venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=600&q=80'
+      image: '/destinations/belagavi.jpg'
     },
     {
-      city: 'Varanasi & Lucknow',
-      state: 'Uttar Pradesh',
+      city: 'Ballari & Vijayapura',
+      district: 'North Karnataka',
       region: 'north',
-      tag: 'Ancient Ganga Ghat Havelis & Awadhi Dastarkhwans',
-      venuesCount: '65+ Venues',
-      image: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=600&q=80'
+      tag: 'Gol Gumbaz Heritage Settings & Grand Celebration Lawns',
+      venuesCount: '25+ Venues',
+      image: '/destinations/vijayapura.jpg'
     },
     {
-      city: 'Srinagar & Jammu',
-      state: 'Jammu & Kashmir',
+      city: 'Kalaburagi',
+      district: 'North Karnataka',
       region: 'north',
-      tag: 'Dal Lake Shikara Houseboats, Chinar Lawns & Valley Resorts',
-      venuesCount: '30+ Venues',
-      image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80'
+      tag: 'Regional Summit Auditoriums & Grand Banquet Venues',
+      venuesCount: '20+ Venues',
+      image: '/destinations/kalaburagi.jpg'
     },
 
-    // East & Northeast India
+    // Central & Heritage Karnataka
     {
-      city: 'Kolkata',
-      state: 'West Bengal',
-      region: 'east',
-      tag: 'Colonial Mansions, Ganges Terraces & Grand Banquets',
-      venuesCount: '85+ Venues',
-      image: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Bhubaneswar & Puri',
-      state: 'Odisha',
-      region: 'east',
-      tag: 'Temple City Heritage Courtyards & Golden Beach Resorts',
-      venuesCount: '40+ Venues',
-      image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Patna & Gaya',
-      state: 'Bihar',
-      region: 'east',
-      tag: 'Magadh Heritage Convention Centres & Riverside Lawns',
-      venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Ranchi & Jamshedpur',
-      state: 'Jharkhand',
-      region: 'east',
-      tag: 'Waterfalls, Forest Hill Resorts & Industrial Luxury Clubs',
-      venuesCount: '30+ Venues',
-      image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Shillong & Guwahati',
-      state: 'Meghalaya / Assam',
-      region: 'east',
-      tag: 'Brahmaputra Waterfronts & Highland Pine Resorts',
-      venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Siliguri & Darjeeling',
-      state: 'West Bengal',
-      region: 'east',
-      tag: 'Tea Estate Bungalows & Kanchenjunga Mountain Views',
-      venuesCount: '30+ Venues',
-      image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80'
-    },
-
-    // Central India
-    {
-      city: 'Indore & Ujjain',
-      state: 'Madhya Pradesh',
+      city: 'Hampi & Hospet',
+      district: 'Central & Heritage',
       region: 'central',
-      tag: 'Holkar Heritage Villas & Malwa Celebration Plots',
-      venuesCount: '55+ Venues',
-      image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=600&q=80'
+      tag: 'UNESCO Heritage Stone Retreats & Luxury Pavilions',
+      venuesCount: '25+ Venues',
+      image: '/destinations/hampi.jpg'
     },
     {
-      city: 'Bhopal',
-      state: 'Madhya Pradesh',
+      city: 'Davanagere',
+      district: 'Central & Heritage',
       region: 'central',
-      tag: 'City of Lakes Waterfront Lawns & Nawabi Heritage Banquets',
-      venuesCount: '40+ Venues',
-      image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Gwalior & Jabalpur',
-      state: 'Madhya Pradesh',
-      region: 'central',
-      tag: 'Scindia Palace Vistas & Narmada Marble Rock Resorts',
-      venuesCount: '35+ Venues',
-      image: 'https://images.unsplash.com/photo-1584551246679-0daf3d275d0f?auto=format&fit=crop&w=600&q=80'
-    },
-    {
-      city: 'Raipur & Bilaspur',
-      state: 'Chhattisgarh',
-      region: 'central',
-      tag: 'Central India Mega Resorts & State-of-the-Art Lawns',
-      venuesCount: '30+ Venues',
-      image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=600&q=80'
+      tag: 'Central Karnataka Convention Halls & Grand Banquets',
+      venuesCount: '25+ Venues',
+      image: '/destinations/davanagere.jpg'
     }
   ];
 
-  const popularAreasInIndia = [
-    'Bengaluru, Karnataka',
+  // Popular Karnataka event hubs & neighborhoods for quick custom selection
+  const popularAreasInKarnataka = [
     'Sadashivnagar, Bengaluru',
-    'Indiranagar, Bengaluru',
     'Whitefield, Bengaluru',
-    'Mumbai, Maharashtra',
-    'Bandra West, Mumbai',
-    'Worli Sea Face, Mumbai',
-    'Juhu Beach, Mumbai',
-    'Delhi NCR, Delhi',
-    'Chattarpur, Delhi',
-    'Golf Course Road, Gurugram',
-    'Noida Expressway, UP',
-    'Hyderabad, Telangana',
-    'Banjara Hills, Hyderabad',
-    'Gachibowli, Hyderabad',
-    'Jubilee Hills, Hyderabad',
-    'Chennai, Tamil Nadu',
-    'ECR / OMR, Chennai',
-    'Kolkata, West Bengal',
-    'New Town / Salt Lake, Kolkata',
-    'Jaipur, Rajasthan',
-    'Amer / Kukas, Jaipur',
-    'Udaipur, Rajasthan',
-    'Lake Pichola, Udaipur',
-    'Goa (North & South)',
-    'Candolim Beach, Goa',
-    'Cavelossim Beach, Goa',
-    'Pune, Maharashtra',
-    'Koregaon Park, Pune',
-    'Kochi, Kerala',
-    'Fort Kochi / Kumarakom, Kerala',
-    'Ahmedabad, Gujarat',
-    'SG Highway, Ahmedabad',
-    'Surat, Gujarat',
-    'Chandigarh & Mohali',
-    'Amritsar, Punjab',
-    'Lucknow, Uttar Pradesh',
-    'Gomti Nagar, Lucknow',
-    'Varanasi, Uttar Pradesh',
-    'Assi Ghat, Varanasi',
-    'Dehradun & Mussoorie, Uttarakhand',
-    'Rishikesh, Uttarakhand',
-    'Shimla & Manali, Himachal Pradesh',
-    'Indore, Madhya Pradesh',
-    'Bhopal, Madhya Pradesh',
-    'Visakhapatnam, Andhra Pradesh',
-    'Bhubaneswar & Puri, Odisha',
-    'Guwahati & Shillong, Assam/Meghalaya',
-    'Srinagar, Jammu & Kashmir',
-    'Patna, Bihar',
-    'Ranchi, Jharkhand',
-    'Raipur, Chhattisgarh'
+    'Indiranagar, Bengaluru',
+    'Yelahanka & Devanahalli, Bengaluru',
+    'Kanakapura Road, Bengaluru',
+    'Jayanagar & JP Nagar, Bengaluru',
+    'Mysuru Palace Road',
+    'Madikeri, Coorg',
+    'Chikkamagaluru Coffee Estates',
+    'Mangaluru City & Surathkal',
+    'Udupi & Manipal',
+    'Hubballi–Dharwad',
+    'Belagavi',
+    'Hampi & Hospet',
+    'Shivamogga',
+    'Sakleshpur',
+    'Kabini Backwaters',
+    'Tumakuru',
+    'Hassan',
+    'Davanagere'
   ];
 
   const productionTiers = [
@@ -453,19 +234,22 @@ export default function LocationBudgetPlanner({
     }
   ];
 
-  // Filtering destinations
-  const filteredDestinations = allIndianDestinations.filter(d => {
+  // Filtering Karnataka destinations
+  const filteredDestinations = karnatakaDestinations.filter((d) => {
     const matchesRegion = activeRegion === 'all' || d.region === activeRegion;
-    const matchesSearch = searchFilter === '' ||
-      d.city.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      d.state.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      d.tag.toLowerCase().includes(searchFilter.toLowerCase());
+    const q = searchFilter.toLowerCase();
+    const matchesSearch =
+      q === '' ||
+      d.city.toLowerCase().includes(q) ||
+      d.district.toLowerCase().includes(q) ||
+      d.tag.toLowerCase().includes(q);
     return matchesRegion && matchesSearch;
   });
 
-  const effectiveLocation = locationMode === 'custom' && customLocation.trim()
-    ? customLocation.trim()
-    : selectedCity;
+  const effectiveLocation =
+    locationMode === 'custom' && customLocation.trim()
+      ? customLocation.trim()
+      : selectedCity;
 
   const handleApply = () => {
     onApplyLocationAndBudget({
@@ -483,23 +267,23 @@ export default function LocationBudgetPlanner({
         <div className="text-center max-w-3xl mx-auto mb-12">
           <div className="inline-flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] uppercase text-[#D94204] dark:text-[#FA5A0F] mb-3">
             <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
-            <span>Destinations &amp; Production Scope</span>
+            <span>Karnataka Destinations &amp; Production Scope</span>
             <span className="w-6 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
           </div>
 
           <h2 className="section-headline text-[#1C1410] dark:text-[#FBF5EC]">
-            Where is your <span className="italic text-[#D94204] dark:text-[#FA5A0F]">celebration?</span>
+            Where in Karnataka is your <span className="italic text-[#D94204] dark:text-[#FA5A0F]">celebration?</span>
           </h2>
 
           <p className="text-base md:text-lg text-[#57483E] dark:text-[#D4C4B4] mt-2">
-            Select your city or enter your exact venue and choose your production scale — custom quotations are prepared on consultation.
+            Select any destination across Karnataka or enter your exact city, town, or venue — custom quotations are prepared on consultation.
           </p>
         </div>
 
-        {/* Two-Column Grid: Location Exploration on Left, Budget & Scope on Right */}
+        {/* Two-Column Grid: Karnataka Location Exploration on Left, Scope & Summary on Right */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          {/* Left Column: Pan-India Location Selector */}
+          {/* Left Column: Across-Karnataka Location Selector */}
           <div className="lg:col-span-7 space-y-5">
 
             {/* Mode Switcher */}
@@ -507,52 +291,55 @@ export default function LocationBudgetPlanner({
               <button
                 type="button"
                 onClick={() => setLocationMode('browse')}
-                className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${locationMode === 'browse'
-                  ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
-                  : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
-                  }`}
+                className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+                  locationMode === 'browse'
+                    ? 'bg-[#FFFDF9] dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                    : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
+                }`}
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Explore Indian Destinations ({allIndianDestinations.length})</span>
+                <span className="truncate">Explore Karnataka Destinations ({karnatakaDestinations.length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setLocationMode('custom')}
-                className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${locationMode === 'custom'
-                  ? 'bg-white dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
-                  : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
-                  }`}
+                className={`flex-1 py-2.5 px-3 rounded-[9px] text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+                  locationMode === 'custom'
+                    ? 'bg-[#FFFDF9] dark:bg-[#2C211B] text-[#D94204] dark:text-[#FBF5EC] shadow-sm'
+                    : 'text-[#57483E] dark:text-[#D4C4B4] hover:text-[#1C1410] dark:hover:text-white'
+                }`}
               >
                 <MapPin className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">I Have a Location Chosen</span>
               </button>
             </div>
 
-            {/* BROWSE MODE: Region Filters & Search */}
+            {/* BROWSE MODE: Karnataka Region Filters & Search */}
             {locationMode === 'browse' && (
               <div className="space-y-4">
 
                 {/* Search & Region Pill Tabs */}
                 <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-                  {/* Region Tabs */}
+                  {/* Karnataka Region Tabs */}
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                     {[
-                      { id: 'all', label: 'All India' },
-                      { id: 'south', label: 'South India' },
-                      { id: 'west', label: 'West India' },
-                      { id: 'north', label: 'North India' },
-                      { id: 'east', label: 'East & Northeast' },
-                      { id: 'central', label: 'Central India' }
-                    ].map(reg => (
+                      { id: 'all', label: 'All Karnataka' },
+                      { id: 'old-mysuru', label: 'Bengaluru & Mysuru' },
+                      { id: 'malnad', label: 'Malnad' },
+                      { id: 'coastal', label: 'Coastal' },
+                      { id: 'north', label: 'North Karnataka' },
+                      { id: 'central', label: 'Central & Heritage' }
+                    ].map((reg) => (
                       <button
                         key={reg.id}
                         type="button"
                         onClick={() => setActiveRegion(reg.id)}
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-[8px] whitespace-nowrap transition-colors ${activeRegion === reg.id
-                          ? 'bg-[#D94204] text-white shadow-sm'
-                          : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#57483E] dark:text-[#D4C4B4] border border-[#E2D5C5] dark:border-[#3A2C23]'
-                          }`}
+                        className={`text-xs font-semibold px-3 py-1.5 rounded-[8px] whitespace-nowrap transition-colors ${
+                          activeRegion === reg.id
+                            ? 'bg-[#D94204] text-white shadow-sm'
+                            : 'bg-[#F3EBE0] dark:bg-[#221914] text-[#57483E] dark:text-[#D4C4B4] border border-[#E2D5C5] dark:border-[#3A2C23]'
+                        }`}
                       >
                         {reg.label}
                       </button>
@@ -566,7 +353,7 @@ export default function LocationBudgetPlanner({
                       type="text"
                       value={searchFilter}
                       onChange={(e) => setSearchFilter(e.target.value)}
-                      placeholder="Search Indian destination..."
+                      placeholder="Search Karnataka city..."
                       className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#1C1410] dark:text-[#FBF5EC] placeholder-[#877568] focus:border-[#D94204]"
                     />
                   </div>
@@ -582,14 +369,21 @@ export default function LocationBudgetPlanner({
                         onClick={() => setSelectedCity(dest.city)}
                         role="button"
                         tabIndex={0}
-                        className={`group relative rounded-[14px] overflow-hidden aspect-[4/3] cursor-pointer border transition-all ${isSelected
-                          ? 'border-[#D94204] ring-2 ring-[#D94204]/40 shadow-md'
-                          : 'border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
-                          }`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedCity(dest.city);
+                          }
+                        }}
+                        className={`group relative rounded-[14px] overflow-hidden aspect-[4/3] cursor-pointer border transition-all ${
+                          isSelected
+                            ? 'border-[#D94204] ring-2 ring-[#D94204]/40 shadow-md'
+                            : 'border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
+                        }`}
                       >
                         <img
                           src={dest.image}
-                          alt={dest.city}
+                          alt={`${dest.city}, Karnataka`}
                           onError={(e) => {
                             e.currentTarget.onerror = null;
                             e.currentTarget.src = FALLBACK_IMAGE;
@@ -597,21 +391,21 @@ export default function LocationBudgetPlanner({
                           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#110C09]/90 via-[#110C09]/35 to-transparent" />
 
                         <div className="absolute inset-0 p-3 flex flex-col justify-between text-white">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/40 backdrop-blur-sm text-white/90 border border-white/10">
-                              {dest.state}
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#110C09]/55 backdrop-blur-sm text-white/90 border border-white/10 truncate">
+                              {dest.district}
                             </span>
                             {isSelected && (
-                              <span className="w-5 h-5 rounded-full bg-[#D94204] text-white flex items-center justify-center shadow-sm">
+                              <span className="w-5 h-5 rounded-full bg-[#D94204] text-white flex items-center justify-center shadow-sm shrink-0">
                                 <Check className="w-3 h-3" />
                               </span>
                             )}
                           </div>
                           <div>
-                            <h4 className="text-sm font-bold text-white font-display">
+                            <h4 className="text-base font-semibold text-white font-display leading-tight">
                               {dest.city}
                             </h4>
                             <span className="text-[10px] text-white/80 block line-clamp-1">
@@ -625,32 +419,32 @@ export default function LocationBudgetPlanner({
                 </div>
 
                 <div className="text-[11px] text-[#877568] dark:text-[#9E8B7C] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
-                  <span>Have an exact local area or venue chosen? Switch to "I Have a Location Chosen".</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
+                  <span>Have a specific town, campus, or venue in Karnataka? Switch to &ldquo;I Have a Location Chosen&rdquo;.</span>
                 </div>
               </div>
             )}
 
-            {/* CUSTOM MODE: Specific Location Chosen */}
+            {/* CUSTOM MODE: Specific Location Within Karnataka */}
             {locationMode === 'custom' && (
               <div className="p-6 rounded-[16px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] dark:text-[#FA5A0F] flex items-center justify-center shrink-0">
                     <Navigation className="w-4 h-4" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-[#1C1410] dark:text-[#FBF5EC]">
-                      Your Chosen Location Within India
+                      Your Chosen Location Within Karnataka
                     </h4>
                     <p className="text-xs text-[#877568] dark:text-[#9E8B7C]">
-                      Specify your city, neighborhood, resort or home address anywhere across India
+                      Specify your city, neighborhood, resort, campus, or home venue anywhere across Karnataka
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4]">
-                    City, Area, or Specific Venue Name (India)
+                    City, Area, or Specific Venue Name (Karnataka)
                   </label>
                   <div className="relative">
                     <MapPin className="w-4 h-4 text-[#877568] absolute left-3.5 top-3.5" />
@@ -658,24 +452,24 @@ export default function LocationBudgetPlanner({
                       type="text"
                       value={customLocation}
                       onChange={(e) => setCustomLocation(e.target.value)}
-                      placeholder="e.g. Sadashivnagar, Bengaluru or Taj West End or Juhu, Mumbai"
-                      className="w-full h-11 pl-10 pr-4 rounded-[10px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
+                      placeholder="e.g. Sadashivnagar, Bengaluru or Lalitha Mahal, Mysuru or Madikeri, Coorg"
+                      className="w-full h-11 pl-10 pr-4 rounded-[10px] bg-[#FFFDF9] dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                     />
                   </div>
                 </div>
 
-                {/* Popular Indian Neighborhoods & Hubs */}
+                {/* Popular Karnataka Hubs */}
                 <div className="space-y-2 pt-2">
                   <span className="text-xs font-semibold text-[#877568] dark:text-[#9E8B7C] block">
-                    Quick-pick popular event hubs in India:
+                    Quick-pick popular event hubs in Karnataka:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {popularAreasInIndia.map((area) => (
+                    {popularAreasInKarnataka.map((area) => (
                       <button
                         key={area}
                         type="button"
                         onClick={() => setCustomLocation(area)}
-                        className="px-2.5 py-1 rounded-[6px] bg-white dark:bg-[#2C211B] border border-[#E2D5C5] dark:border-[#3A2C23] text-[11px] text-[#57483E] dark:text-[#D4C4B4] hover:border-[#D94204]"
+                        className="px-2.5 py-1 rounded-[6px] bg-[#FFFDF9] dark:bg-[#2C211B] border border-[#E2D5C5] dark:border-[#3A2C23] text-[11px] text-[#57483E] dark:text-[#D4C4B4] hover:border-[#D94204]"
                       >
                         {area}
                       </button>
@@ -683,9 +477,9 @@ export default function LocationBudgetPlanner({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-[8px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#57483E] dark:text-[#D4C4B4] flex items-center gap-2">
+                <div className="p-3 rounded-[8px] bg-[#FFFDF9] dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs text-[#57483E] dark:text-[#D4C4B4] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" />
-                  <span>Udhbhava concierges operate across all 28 States and 8 Union Territories in India.</span>
+                  <span>Udhbhava Event Production delivers turnkey services across all 31 districts of Karnataka.</span>
                 </div>
               </div>
             )}
@@ -735,10 +529,11 @@ export default function LocationBudgetPlanner({
                       key={tier.range}
                       type="button"
                       onClick={() => setSelectedBudget(tier.range)}
-                      className={`w-full p-3.5 rounded-[12px] text-left border transition-all flex items-center justify-between ${isSelected
-                        ? 'bg-[#FFFDF9] dark:bg-[#2C211B] border-[#D94204] ring-1 ring-[#D94204]/30 shadow-sm'
-                        : 'bg-[#F3EBE0] dark:bg-[#221914] border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
-                        }`}
+                      className={`w-full p-3.5 rounded-[12px] text-left border transition-all flex items-center justify-between ${
+                        isSelected
+                          ? 'bg-[#FFFDF9] dark:bg-[#2C211B] border-[#D94204] ring-1 ring-[#D94204]/30 shadow-sm'
+                          : 'bg-[#F3EBE0] dark:bg-[#221914] border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204]/40'
+                      }`}
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -754,8 +549,13 @@ export default function LocationBudgetPlanner({
                         </p>
                       </div>
 
-                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ml-3 ${isSelected ? 'bg-[#D94204] border-[#D94204] text-white' : 'border-[#877568]'
-                        }`}>
+                      <div
+                        className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ml-3 ${
+                          isSelected
+                            ? 'bg-[#D94204] border-[#D94204] text-white'
+                            : 'border-[#877568]'
+                        }`}
+                      >
                         {isSelected && <Check className="w-3 h-3" />}
                       </div>
                     </button>
@@ -772,16 +572,16 @@ export default function LocationBudgetPlanner({
                 </span>
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  Custom Quote
+                  Across Karnataka
                 </span>
               </div>
 
               <div className="space-y-2.5 pt-1 border-t border-[#EAE0D2] dark:border-[#2C211B]">
                 <div className="flex items-center justify-between text-xs gap-2">
                   <span className="text-[#877568]">Celebration Destination:</span>
-                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC] flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#D94204]" />
-                    {effectiveLocation}
+                  <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC] flex items-center gap-1 text-right">
+                    <MapPin className="w-3.5 h-3.5 text-[#D94204] shrink-0" />
+                    <span>{effectiveLocation}, Karnataka</span>
                   </span>
                 </div>
 
@@ -820,8 +620,8 @@ export default function LocationBudgetPlanner({
 
                 <a
                   href={buildQuoteWhatsAppUrl({
-                    subject: `Event Quote — ${effectiveLocation}`,
-                    location: effectiveLocation,
+                    subject: `Event Quote — ${effectiveLocation}, Karnataka`,
+                    location: `${effectiveLocation}, Karnataka`,
                     guestCount: guestScale,
                     productionTier: selectedBudget
                   })}
@@ -835,7 +635,7 @@ export default function LocationBudgetPlanner({
               </div>
 
               <p className="text-[11px] text-center text-[#877568] dark:text-[#9E8B7C]">
-                Official pricing is tailored directly to your requirements &amp; venue
+                Official pricing is tailored directly to your requirements &amp; venue across Karnataka
               </p>
             </div>
 

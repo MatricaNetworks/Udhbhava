@@ -82,7 +82,7 @@ export default function CookieConsentBanner() {
       </div>
 
       <p className="text-xs text-[#57483E] dark:text-[#D4C4B4] leading-relaxed mb-4">
-        We use cookies to remember your event requirements, preserve dark/light theme preferences, and provide personalized venue recommendations across India.
+        We use cookies to remember your event requirements, preserve dark/light theme preferences, and provide personalized venue recommendations across Karnataka.
       </p>
 
       {/* Expandable Preferences details */}

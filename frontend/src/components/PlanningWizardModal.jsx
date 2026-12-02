@@ -294,70 +294,41 @@ export default function PlanningWizardModal({
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-[#57483E] dark:text-[#D4C4B4] mb-1.5">
-                    Location / City (Within India)
+                    Location / City (Across Karnataka)
                   </label>
                   <input
                     type="text"
-                    list="indian-cities-datalist"
+                    list="karnataka-cities-datalist"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. Bengaluru, Mumbai, Jaipur, Goa..."
+                    placeholder="e.g. Bengaluru, Mysuru, Coorg, Mangaluru..."
                     className="w-full h-11 px-3.5 rounded-[10px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-sm text-[#1C1410] dark:text-[#FBF5EC] focus:border-[#D94204]"
                   />
-                  <datalist id="indian-cities-datalist">
+                  <datalist id="karnataka-cities-datalist">
                     <option value="Bengaluru, Karnataka" />
-                    <option value="Mumbai, Maharashtra" />
-                    <option value="Delhi NCR (New Delhi, Gurugram, Noida)" />
-                    <option value="Hyderabad, Telangana" />
-                    <option value="Chennai, Tamil Nadu" />
-                    <option value="Kolkata, West Bengal" />
-                    <option value="Pune, Maharashtra" />
-                    <option value="Jaipur, Rajasthan" />
-                    <option value="Udaipur, Rajasthan" />
-                    <option value="Goa (North & South Goa)" />
-                    <option value="Ahmedabad, Gujarat" />
-                    <option value="Surat, Gujarat" />
-                    <option value="Vadodara, Gujarat" />
-                    <option value="Kochi & Kumarakom, Kerala" />
-                    <option value="Thiruvananthapuram, Kerala" />
-                    <option value="Mysuru & Coorg, Karnataka" />
-                    <option value="Mangaluru & Udupi, Karnataka" />
-                    <option value="Coimbatore, Tamil Nadu" />
-                    <option value="Madurai, Tamil Nadu" />
-                    <option value="Visakhapatnam, Andhra Pradesh" />
-                    <option value="Vijayawada, Andhra Pradesh" />
-                    <option value="Tirupati, Andhra Pradesh" />
-                    <option value="Puducherry (UT)" />
-                    <option value="Chandigarh & Mohali" />
-                    <option value="Amritsar, Punjab" />
-                    <option value="Ludhiana & Jalandhar, Punjab" />
-                    <option value="Lucknow, Uttar Pradesh" />
-                    <option value="Varanasi & Prayagraj, Uttar Pradesh" />
-                    <option value="Agra & Mathura, Uttar Pradesh" />
-                    <option value="Kanpur, Uttar Pradesh" />
-                    <option value="Dehradun & Mussoorie, Uttarakhand" />
-                    <option value="Rishikesh & Haridwar, Uttarakhand" />
-                    <option value="Nainital & Jim Corbett, Uttarakhand" />
-                    <option value="Shimla & Kasauli, Himachal Pradesh" />
-                    <option value="Manali & Dharamshala, Himachal Pradesh" />
-                    <option value="Srinagar & Gulmarg, Jammu & Kashmir" />
-                    <option value="Jammu, Jammu & Kashmir" />
-                    <option value="Leh Ladakh (UT)" />
-                    <option value="Jodhpur & Jaisalmer, Rajasthan" />
-                    <option value="Nagpur, Maharashtra" />
-                    <option value="Nashik & Shirdi, Maharashtra" />
-                    <option value="Alibaug & Lonavala, Maharashtra" />
-                    <option value="Bhubaneswar & Puri, Odisha" />
-                    <option value="Patna & Gaya, Bihar" />
-                    <option value="Ranchi & Jamshedpur, Jharkhand" />
-                    <option value="Guwahati & Kaziranga, Assam" />
-                    <option value="Shillong, Meghalaya" />
-                    <option value="Gangtok, Sikkim" />
-                    <option value="Siliguri & Darjeeling, West Bengal" />
-                    <option value="Indore & Ujjain, Madhya Pradesh" />
-                    <option value="Bhopal, Madhya Pradesh" />
-                    <option value="Gwalior & Jabalpur, Madhya Pradesh" />
-                    <option value="Raipur & Bilaspur, Chhattisgarh" />
+                    <option value="Mysuru, Karnataka" />
+                    <option value="Coorg (Kodagu), Karnataka" />
+                    <option value="Chikkamagaluru, Karnataka" />
+                    <option value="Mangaluru, Karnataka" />
+                    <option value="Udupi & Manipal, Karnataka" />
+                    <option value="Hubballi–Dharwad, Karnataka" />
+                    <option value="Belagavi, Karnataka" />
+                    <option value="Hampi & Hospet, Karnataka" />
+                    <option value="Shivamogga, Karnataka" />
+                    <option value="Sakleshpur, Karnataka" />
+                    <option value="Kabini & Nagarhole, Karnataka" />
+                    <option value="Gokarna & Karwar, Karnataka" />
+                    <option value="Hassan & Belur, Karnataka" />
+                    <option value="Tumakuru, Karnataka" />
+                    <option value="Davanagere, Karnataka" />
+                    <option value="Ballari, Karnataka" />
+                    <option value="Vijayapura, Karnataka" />
+                    <option value="Kalaburagi, Karnataka" />
+                    <option value="Mandya, Karnataka" />
+                    <option value="Chitradurga, Karnataka" />
+                    <option value="Kolar & Chikkaballapur, Karnataka" />
+                    <option value="Bidar, Karnataka" />
+                    <option value="Raichur, Karnataka" />
                   </datalist>
                 </div>
               </div>

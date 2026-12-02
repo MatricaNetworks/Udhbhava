@@ -202,7 +202,7 @@ export default function ProfileSection({
                 </div>
 
                 <p className="text-xs text-[#57483E] dark:text-[#D4C4B4] leading-relaxed">
-                  Your dedicated Udhbhava liaison is available for personalized venue recommendations, menu tastings, artist booking, and vendor contract reviews across all cities in India.
+                  Your dedicated Udhbhava production team is available for personalized venue recommendations, stage concepts, menu tastings, and vendor coordination across all districts of Karnataka.
                 </p>
 
                 <div className="pt-2 flex items-center gap-3">
@@ -230,13 +230,13 @@ export default function ProfileSection({
                 </div>
               </div>
 
-              {/* Pan-India Coverage Pill */}
+              {/* Karnataka-Wide Coverage Card */}
               <div className="p-4 rounded-[16px] bg-white dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs space-y-1">
                 <span className="font-bold text-[#1C1410] dark:text-[#FBF5EC] block">
-                  Pan-India Event Network
+                  Karnataka-Wide Event Network
                 </span>
                 <p className="text-[11px] text-[#877568]">
-                  Covering all 28 states and Union Territories — from metro luxury banquets to royal Rajasthan forts and Kerala backwaters.
+                  Serving all 31 districts across Karnataka — from Bengaluru convention arenas and Mysuru royal palaces to Coorg coffee estates and coastal Mangaluru resorts.
                 </p>
               </div>
             </div>

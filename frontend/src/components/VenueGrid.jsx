@@ -13,15 +13,15 @@ export default function VenueGrid({ venues = [], onViewVenue }) {
     { label: "Cocktails & Parties", value: "party" },
   ];
 
-  const indianCities = [
-    { label: "All Indian Cities", value: "all" },
+  const karnatakaCities = [
+    { label: "All Karnataka Cities", value: "all" },
     { label: "Bengaluru", value: "Bengaluru" },
-    { label: "Mumbai", value: "Mumbai" },
-    { label: "Delhi NCR", value: "Delhi NCR" },
-    { label: "Jaipur", value: "Jaipur" },
-    { label: "Goa", value: "Goa" },
-    { label: "Hyderabad", value: "Hyderabad" },
-    { label: "Kochi", value: "Kochi" },
+    { label: "Mysuru", value: "Mysuru" },
+    { label: "Coorg", value: "Coorg" },
+    { label: "Mangaluru", value: "Mangaluru" },
+    { label: "Hubballi", value: "Hubballi" },
+    { label: "Hampi", value: "Hampi" },
+    { label: "Kabini", value: "Kabini" },
   ];
 
   const filteredVenues = venues.filter(v => {
@@ -39,13 +39,13 @@ export default function VenueGrid({ venues = [], onViewVenue }) {
           <div>
             <div className="flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] uppercase text-[#D94204] dark:text-[#FA5A0F] mb-3">
               <span className="w-8 h-[1.5px] bg-[#D94204] dark:bg-[#FA5A0F]" />
-              <span>03 — Curated Indian Estates</span>
+              <span>03 — Curated Karnataka Estates</span>
             </div>
             <h2 className="section-headline text-[#1C1410] dark:text-[#FBF5EC]">
               Find the <span className="italic text-[#D94204] dark:text-[#FA5A0F]">perfect place</span>
             </h2>
             <p className="text-base md:text-lg text-[#57483E] dark:text-[#D4C4B4] mt-2 max-w-xl">
-              Palatial forts in Rajasthan, sea-facing ballrooms in Mumbai, and serene backwater retreats in Kerala.
+              Royal heritage venues in Mysuru, garden estates in Bengaluru, misty coffee retreats in Coorg, and coastal ballrooms in Mangaluru.
             </p>
           </div>
 
@@ -71,9 +71,9 @@ export default function VenueGrid({ venues = [], onViewVenue }) {
         <div className="flex items-center gap-2 overflow-x-auto pb-6 mb-4 scrollbar-none border-b border-[#E2D5C5] dark:border-[#3A2C23]">
           <span className="text-xs font-bold uppercase text-[#877568] dark:text-[#9E8B7C] flex items-center gap-1 shrink-0 mr-2">
             <MapPin className="w-3.5 h-3.5 text-[#D94204]" />
-            <span>City in India:</span>
+            <span>City in Karnataka:</span>
           </span>
-          {indianCities.map((c) => (
+          {karnatakaCities.map((c) => (
             <button
               key={c.value}
               onClick={() => setFilterCity(c.value)}
@@ -105,13 +105,13 @@ export default function VenueGrid({ venues = [], onViewVenue }) {
               No venues matching "{filterCity}" in this event category.
             </p>
             <p className="text-xs text-[#877568] mt-1">
-              Try switching to "All Indian Cities" or contact our concierge for off-market Indian estate reservations.
+              Try switching to &ldquo;All Karnataka Cities&rdquo; or contact our office for custom venue scouting across Karnataka.
             </p>
             <button
               onClick={() => { setFilterCity('all'); setFilterType('all'); }}
               className="mt-4 px-4 py-2 rounded-[8px] bg-[#D94204] text-white text-xs font-semibold"
             >
-              Show All Indian Venues
+              Show All Karnataka Venues
             </button>
           </div>
         )}

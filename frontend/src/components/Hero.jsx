@@ -139,7 +139,7 @@ export default function Hero({ onStartPlanning, onExploreServices, onSelectEvent
                 500+
               </span>
               <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-[#877568] dark:text-[#9E8B7C] block mt-1.5">
-                Indian Estates &amp; Venues
+                Karnataka Estates &amp; Venues
               </span>
             </div>
             <div className="border-x border-[#E2D5C5] dark:border-[#3A2C23] px-2">
