@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-plum: #6D28D9;
+  --color-brand-violet: #7C3AED;
+  --color-brand-light: #8B5CF6;
+  --color-brand-coral: #F05A5B;
+  --color-brand-gold: #D9A441;
+  --color-brand-rose: #E8A0A8;
+
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root {
+  --brand-primary: #7C3AED;
+  --brand-primary-dark: #6D28D9;
+  --brand-primary-light: #8B5CF6;
+  --brand-coral: #F05A5B;
+  --brand-gold: #D9A441;
+  --brand-rose: #E8A0A8;
+
+  --light-background: #FFFFFF;
+  --light-surface: #FAFAF8;
+  --light-surface-secondary: #F7F5F2;
+  --light-border: #E4E2DE;
+  --light-heading: #17151A;
+  --light-text: #57545C;
+  --light-muted: #85818A;
+
+  --dark-background: #0D0B10;
+  --dark-surface: #141118;
+  --dark-surface-secondary: #1A1620;
+  --dark-surface-hover: #211B28;
+  --dark-border: #302936;
+  --dark-heading: #FAF8FC;
+  --dark-text: #C8C2CE;
+  --dark-muted: #96909C;
+
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --error: #EF4444;
+  --info: #3B82F6;
+
+  --radius-btn: 10px;
+  --radius-input: 10px;
+  --radius-card: 16px;
+  --radius-feature: 20px;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D1D5DB;
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #374151;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9CA3AF;
+}
+
+/* Accessibility focus styles */
+*:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+/* Typography Scale Helper Classes from Section 10 */
+.hero-headline {
+  font-size: clamp(2.5rem, 5vw + 1rem, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.section-headline {
+  font-size: clamp(2rem, 3.5vw + 0.5rem, 2.875rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.subsection-headline {
+  font-size: clamp(1.5rem, 2vw + 0.5rem, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* =========================================================================
+   ULTRA-RESPONSIVE OPTIMIZATIONS (FLIP, FOLD, TRI-FOLD, PHONES, TABS, DESKTOP)
+   ========================================================================= */
+
+html, body {
+  overflow-x: hidden;
+  width: 100%;
+  min-width: 260px; /* Gracefully supports narrow outer cover screens (e.g. Galaxy Fold, Flip 8) */
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Safe area insets for notches, punch-holes, and folding hinges */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+}
+
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Narrow Fold Cover Screens (Width <= 340px: Galaxy Z Fold / Flip outer display) */
+@media (max-width: 340px) {
+  .hero-headline {
+    font-size: 1.85rem !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.15 !important;
+  }
+  .section-headline {
+    font-size: 1.45rem !important;
+    line-height: 1.2 !important;
+  }
+  .compact-on-cover {
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+  }
+}
+
+/* Unfolded Square Viewports (Galaxy Z Fold / Tri-Fold Inner Displays: 580px - 900px aspect ~1:1 or 4:3) */
+@media (min-width: 580px) and (max-width: 900px) and (max-aspect-ratio: 4/3) {
+  .fold-inner-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Dual-Screen & Spanning postures (Surface Duo / iPhone Duo posture) */
+@media (horizontal-viewport-segments: 2), (screen-spanning: single-fold-vertical) {
+  .dual-screen-split {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 32px !important;
+  }
+}
