@@ -8,10 +8,8 @@ import {
   Building2, 
   Calendar, 
   ArrowRight,
-  ArrowUpRight,
   ShieldCheck 
 } from 'lucide-react';
-import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
 export default function VenueDetailModal({ venue, onClose, onRequestVenueBooking }) {
   if (!venue) return null;
@@ -152,19 +150,17 @@ export default function VenueDetailModal({ venue, onClose, onRequestVenueBooking
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
-              <a
-                href={buildQuoteWhatsAppUrl({
-                  subject: `Venue Quote — ${venue.name}`,
-                  location: venue.location,
-                  venuePreference: `${venue.name} (${venue.venue_type}, ${venue.capacity_text})`
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRequestVenueBooking(venue);
+                }}
                 className="h-11 px-6 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
               >
                 <span>Request Quote</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
 

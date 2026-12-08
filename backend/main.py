@@ -1,10 +1,17 @@
 import random
 import json
 import uuid
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Query
+from typing import List, Optional, Dict, Any
+from fastapi import FastAPI, HTTPException, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from database import init_db, get_db
+from auth_utils import (
+    create_access_token,
+    get_current_user,
+    require_user_or_admin,
+    verify_password,
+)
+from lifecycle import router as lifecycle_router, serialize_lead, _insert_message, ws_manager
 from models import (
     EventTypeResponse,
     ServiceCategoryResponse,
@@ -18,13 +25,14 @@ from models import (
     UserSendOTP,
     VendorSendOTP,
     UserVerifyOTP,
-    PhoneOTPRequest
+    PhoneOTPRequest,
+    StaffLoginRequest,
 )
 
 app = FastAPI(
     title="Udhbhava API",
     description="Modern Event Planning & Event Service Booking Platform API",
-    version="1.0.0"
+    version="2.0.0"
 )
 
 # Enable CORS for frontend development
@@ -35,6 +43,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(lifecycle_router)
 
 @app.on_event("startup")
 def on_startup():
@@ -261,98 +271,127 @@ def get_venue_detail(venue_id: int):
     }
 
 @app.post("/api/planning-requests")
-def create_planning_request(req: PlanningRequestCreate):
+async def create_planning_request(
+    req: PlanningRequestCreate,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    require_user_or_admin(current_user)
+
+    if not req.event_date.strip() or not req.event_time.strip():
+        raise HTTPException(status_code=400, detail="Exact event date and time are required.")
+    if not req.place_name.strip() or not req.map_address.strip():
+        raise HTTPException(status_code=400, detail="Exact venue/place name and OpenStreetMap address are required.")
+    if req.guest_count < 1:
+        raise HTTPException(status_code=400, detail="Exact guest/member count must be at least 1.")
+
     conn = get_db()
     cursor = conn.cursor()
-    
+
     # Generate unique readable booking reference
     ref_num = f"UDH-2026-{random.randint(1000, 9999)}"
-    
-    cursor.execute("""
-    INSERT INTO planning_requests (
-        reference_no, event_type, event_date, location, guest_count,
-        budget_range, style_vibe, services_needed, venue_preference,
-        special_notes, contact_name, contact_email, contact_phone,
-        estimated_total, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        ref_num,
-        req.event_type,
-        req.event_date,
-        req.location,
-        req.guest_count,
-        req.budget_range,
-        req.style_vibe,
-        json.dumps(req.services_needed),
-        req.venue_preference,
-        req.special_notes,
-        req.contact_name,
-        req.contact_email,
-        req.contact_phone,
-        req.estimated_total,
-        "Request Submitted"
-    ))
-    conn.commit()
+    cursor.execute("SELECT id FROM planning_requests WHERE reference_no = ?", (ref_num,))
+    while cursor.fetchone():
+        ref_num = f"UDH-2026-{random.randint(1000, 9999)}"
+        cursor.execute("SELECT id FROM planning_requests WHERE reference_no = ?", (ref_num,))
+
+    contact_name = (req.contact_name or current_user["name"] or "Event Host").strip()
+    contact_email = (req.contact_email or current_user["email"]).strip().lower()
+    contact_phone = (req.contact_phone or current_user["phone"] or "").strip()
+
+    cursor.execute(
+        """
+        INSERT INTO planning_requests (
+            reference_no, user_id, event_type, event_date, event_time,
+            place_name, map_address, latitude, longitude, location, guest_count,
+            budget_range, style_vibe, services_needed, venue_preference,
+            special_notes, contact_name, contact_email, contact_phone,
+            estimated_total, status, lifecycle_stage, negotiation_rounds
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW_LEAD', 0)
+        """,
+        (
+            ref_num,
+            current_user["id"],
+            req.event_type,
+            req.event_date.strip(),
+            req.event_time.strip(),
+            req.place_name.strip(),
+            req.map_address.strip(),
+            float(req.latitude),
+            float(req.longitude),
+            (req.location or req.place_name).strip(),
+            int(req.guest_count),
+            req.budget_range,
+            req.style_vibe,
+            json.dumps(req.services_needed),
+            req.venue_preference or req.place_name.strip(),
+            req.special_notes,
+            contact_name,
+            contact_email,
+            contact_phone,
+            req.estimated_total,
+            "New Lead · Awaiting Quote",
+        ),
+    )
     inserted_id = cursor.lastrowid
-    
+
+    brief_msg = _insert_message(
+        cursor,
+        lead_id=inserted_id,
+        sender_role="system",
+        sender_name="Udhbhava Concierge Desk",
+        sender_email=None,
+        message_type="system_milestone",
+        content=(
+            f"Lead {ref_num} initiated for {req.event_type.replace('-', ' ').title()} · "
+            f"{req.guest_count} members on {req.event_date} at {req.event_time} · "
+            f"{req.place_name} ({req.map_address})."
+        ),
+        metadata={
+            "milestone": "lead_created",
+            "latitude": float(req.latitude),
+            "longitude": float(req.longitude),
+            "place_name": req.place_name.strip(),
+            "map_address": req.map_address.strip(),
+            "event_date": req.event_date.strip(),
+            "event_time": req.event_time.strip(),
+            "guest_count": int(req.guest_count),
+        },
+    )
+
+    conn.commit()
     cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (inserted_id,))
     row = cursor.fetchone()
+    lead_data = serialize_lead(row)
     conn.close()
+
+    await ws_manager.broadcast_lead_event(
+        inserted_id,
+        "lead_created",
+        {"lead": lead_data, "message": brief_msg},
+    )
 
     return {
         "success": True,
-        "message": "Your event planning request has been submitted successfully! An event concierge will contact you within 24 hours.",
-        "data": {
-            "id": row["id"],
-            "reference_no": row["reference_no"],
-            "event_type": row["event_type"],
-            "event_date": row["event_date"],
-            "location": row["location"],
-            "guest_count": row["guest_count"],
-            "budget_range": row["budget_range"],
-            "style_vibe": row["style_vibe"],
-            "services_needed": json.loads(row["services_needed"] or "[]"),
-            "venue_preference": row["venue_preference"],
-            "special_notes": row["special_notes"],
-            "contact_name": row["contact_name"],
-            "contact_email": row["contact_email"],
-            "contact_phone": row["contact_phone"],
-            "estimated_total": row["estimated_total"],
-            "status": row["status"],
-            "created_at": str(row["created_at"])
-        }
+        "message": "Your event brief has been submitted! Live negotiation room with our Production Desk is now open.",
+        "data": lead_data,
     }
 
+
 @app.get("/api/planning-requests")
-def list_planning_requests():
+def list_planning_requests(current_user: Dict[str, Any] = Depends(get_current_user)):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM planning_requests ORDER BY id DESC")
+    if current_user["role"] in ("admin", "super_admin"):
+        cursor.execute("SELECT * FROM planning_requests ORDER BY id DESC")
+    else:
+        cursor.execute(
+            "SELECT * FROM planning_requests WHERE user_id = ? OR LOWER(contact_email) = LOWER(?) ORDER BY id DESC",
+            (current_user["id"], current_user["email"]),
+        )
     rows = cursor.fetchall()
     conn.close()
 
-    result = []
-    for r in rows:
-        result.append({
-            "id": r["id"],
-            "reference_no": r["reference_no"],
-            "event_type": r["event_type"],
-            "event_date": r["event_date"],
-            "location": r["location"],
-            "guest_count": r["guest_count"],
-            "budget_range": r["budget_range"],
-            "style_vibe": r["style_vibe"],
-            "services_needed": json.loads(r["services_needed"] or "[]"),
-            "venue_preference": r["venue_preference"],
-            "special_notes": r["special_notes"],
-            "contact_name": r["contact_name"],
-            "contact_email": r["contact_email"],
-            "contact_phone": r["contact_phone"],
-            "estimated_total": r["estimated_total"],
-            "status": r["status"],
-            "created_at": str(r["created_at"])
-        })
-    return result
+    return [serialize_lead(r) for r in rows]
 
 @app.post("/api/vendor-applications")
 def submit_vendor_application(app_data: VendorApplicationCreate):
@@ -453,7 +492,7 @@ def unified_search(q: str = Query(..., min_length=1)):
         "total": len(events) + len(services) + len(venues)
     }
 
-# ==================== AUTHENTICATION (USER & VENDOR TABS WITH PHONE LOGIN -> OTP TO REGISTERED EMAIL) ====================
+# ==================== AUTHENTICATION (USER OTP + STAFF PASSWORD LOGIN + JWT TOKENS) ====================
 
 def mask_email_display(email: str) -> str:
     try:
@@ -468,6 +507,13 @@ def mask_email_display(email: str) -> str:
     except Exception:
         return "r***d@email.com"
 
+def _ensure_not_staff_account(user_row):
+    if user_row and "role" in user_row.keys() and user_row["role"] in ("admin", "super_admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="This email uses password-protected Operations Desk access. Please sign in via Operations Desk."
+        )
+
 @app.post("/api/auth/send-user-otp-by-phone")
 def send_user_otp_by_phone(payload: PhoneOTPRequest):
     conn = get_db()
@@ -475,13 +521,13 @@ def send_user_otp_by_phone(payload: PhoneOTPRequest):
 
     cleaned = payload.phone.replace(" ", "").replace("-", "").replace("+91", "").strip()
 
-    # Search existing user by phone
     cursor.execute("""
     SELECT * FROM users
     WHERE REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+91', '') = ?
        OR phone LIKE ?
     """, (cleaned, f"%{cleaned}%"))
     user = cursor.fetchone()
+    _ensure_not_staff_account(user)
 
     otp = str(random.randint(100000, 999999))
 
@@ -490,7 +536,6 @@ def send_user_otp_by_phone(payload: PhoneOTPRequest):
         user_name = user["name"]
         cursor.execute("UPDATE users SET otp_code = ?, role = 'user' WHERE id = ?", (otp, user["id"]))
     else:
-        # First-time phone user: link seamlessly to registered host email on file
         email = f"host_{cleaned[-5:] if len(cleaned)>=5 else 'guest'}@udhbhava-member.in"
         user_name = "Event Host"
         cursor.execute("""
@@ -503,7 +548,7 @@ def send_user_otp_by_phone(payload: PhoneOTPRequest):
 
     return {
         "success": True,
-        "message": f"Security OTP dispatched to your registered email",
+        "message": "Security OTP dispatched to your registered email",
         "masked_email": mask_email_display(email),
         "email": email,
         "phone": payload.phone,
@@ -529,7 +574,6 @@ def send_vendor_otp_by_phone(payload: PhoneOTPRequest):
 
     if vendor:
         email = vendor["email"]
-        company = vendor["company_name"] or vendor["name"]
         cursor.execute("UPDATE users SET otp_code = ? WHERE id = ?", (otp, vendor["id"]))
     else:
         email = f"vendor_{cleaned[-5:] if len(cleaned)>=5 else 'partner'}@udhbhava-vendor.in"
@@ -544,7 +588,7 @@ def send_vendor_otp_by_phone(payload: PhoneOTPRequest):
 
     return {
         "success": True,
-        "message": f"Security OTP dispatched to your registered business email",
+        "message": "Security OTP dispatched to your registered business email",
         "masked_email": mask_email_display(email),
         "email": email,
         "phone": payload.phone,
@@ -554,41 +598,55 @@ def send_vendor_otp_by_phone(payload: PhoneOTPRequest):
     }
 
 @app.post("/api/auth/send-user-otp")
-def send_user_otp(payload: UserSendOTP):
+async def send_user_otp(payload: UserSendOTP):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (payload.email,))
+    email_clean = payload.email.strip().lower()
+    cursor.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email_clean,))
     user = cursor.fetchone()
+    _ensure_not_staff_account(user)
 
     otp = str(random.randint(100000, 999999))
-    phone = payload.phone or "+91 98000 00000"
+    provided_name = (payload.name or "").strip()
+    provided_phone = (payload.phone or "").strip()
 
+    is_new = False
     if not user:
+        is_new = True
+        user_name = provided_name or "Event Host"
+        phone = provided_phone or "+91 98000 00000"
         cursor.execute("""
         INSERT INTO users (name, email, phone, role, otp_code)
         VALUES (?, ?, ?, 'user', ?)
-        """, ("Event Host", payload.email, phone, otp))
-        user_name = "Event Host"
+        """, (user_name, email_clean, phone, otp))
     else:
+        user_name = provided_name if provided_name else user["name"]
+        phone = provided_phone if provided_phone else user["phone"]
         cursor.execute("""
-        UPDATE users SET otp_code = ?, phone = COALESCE(?, phone), role = 'user' WHERE email = ?
-        """, (otp, payload.phone, payload.email))
-        user_name = user["name"]
-        phone = payload.phone or user["phone"]
+        UPDATE users SET otp_code = ?, name = ?, phone = ?, role = 'user' WHERE id = ?
+        """, (otp, user_name, phone, user["id"]))
 
     conn.commit()
     conn.close()
 
+    if is_new:
+        await ws_manager.broadcast_oversight_only("contact_captured", {
+            "name": user_name,
+            "email": email_clean,
+            "phone": phone,
+            "source": "Website Sign-In"
+        })
+
     return {
         "success": True,
-        "message": f"Verification OTP code sent to {payload.email}",
+        "message": f"Verification OTP code sent to {email_clean}",
         "otp_demo": otp,
-        "email": payload.email,
+        "email": email_clean,
         "phone": phone,
         "role": "user",
         "user": {
             "name": user_name,
-            "email": payload.email,
+            "email": email_clean,
             "phone": phone,
             "role": "user"
         }
@@ -598,8 +656,10 @@ def send_user_otp(payload: UserSendOTP):
 def send_vendor_otp(payload: VendorSendOTP):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (payload.email,))
+    email_clean = payload.email.strip().lower()
+    cursor.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email_clean,))
     existing = cursor.fetchone()
+    _ensure_not_staff_account(existing)
 
     otp = str(random.randint(100000, 999999))
 
@@ -607,21 +667,21 @@ def send_vendor_otp(payload: VendorSendOTP):
         cursor.execute("""
         INSERT INTO users (name, company_name, email, phone, role, category, events_quota, plan, otp_code)
         VALUES (?, ?, ?, ?, 'vendor', ?, 3, 'free', ?)
-        """, (payload.company_name, payload.company_name, payload.email, payload.phone, payload.category or "Event Services", otp))
+        """, (payload.company_name, payload.company_name, email_clean, payload.phone, payload.category or "Event Services", otp))
     else:
         cursor.execute("""
         UPDATE users SET name = ?, company_name = ?, phone = ?, role = 'vendor', category = ?, otp_code = ?
-        WHERE email = ?
-        """, (payload.company_name, payload.company_name, payload.phone, payload.category or "Event Services", otp, payload.email))
+        WHERE id = ?
+        """, (payload.company_name, payload.company_name, payload.phone, payload.category or "Event Services", otp, existing["id"]))
 
     conn.commit()
     conn.close()
 
     return {
         "success": True,
-        "message": f"Vendor registration OTP sent to {payload.email}",
+        "message": f"Vendor registration OTP sent to {email_clean}",
         "otp_demo": otp,
-        "email": payload.email,
+        "email": email_clean,
         "company_name": payload.company_name,
         "role": "vendor",
         "events_quota": 3,
@@ -629,38 +689,46 @@ def send_vendor_otp(payload: VendorSendOTP):
     }
 
 @app.post("/api/auth/send-otp")
-def send_login_otp(payload: UserSendOTP):
-    # Backwards compatible alias for user otp
-    return send_user_otp(payload)
+async def send_login_otp(payload: UserSendOTP):
+    return await send_user_otp(payload)
 
 @app.post("/api/auth/signup")
-def signup_user(payload: UserSignUp):
+async def signup_user(payload: UserSignUp):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (payload.email,))
+    email_clean = payload.email.strip().lower()
+    cursor.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email_clean,))
     existing = cursor.fetchone()
+    _ensure_not_staff_account(existing)
 
     otp = str(random.randint(100000, 999999))
 
     if existing:
-        cursor.execute("UPDATE users SET name = ?, phone = ?, role = 'user', otp_code = ? WHERE email = ?",
-                       (payload.name, payload.phone, otp, payload.email))
+        cursor.execute("UPDATE users SET name = ?, phone = ?, role = 'user', otp_code = ? WHERE id = ?",
+                       (payload.name.strip(), payload.phone.strip(), otp, existing["id"]))
     else:
         cursor.execute("INSERT INTO users (name, email, phone, role, otp_code) VALUES (?, ?, ?, 'user', ?)",
-                       (payload.name, payload.email, payload.phone, otp))
+                       (payload.name.strip(), email_clean, payload.phone.strip(), otp))
 
     conn.commit()
     conn.close()
 
+    await ws_manager.broadcast_oversight_only("contact_captured", {
+        "name": payload.name.strip(),
+        "email": email_clean,
+        "phone": payload.phone.strip(),
+        "source": "Website Sign-In"
+    })
+
     return {
         "success": True,
-        "message": f"Account details saved. A 6-digit verification code has been generated.",
+        "message": "Account details saved. A 6-digit verification code has been generated.",
         "otp_demo": otp,
-        "email": payload.email,
+        "email": email_clean,
         "user": {
-            "name": payload.name,
-            "email": payload.email,
-            "phone": payload.phone,
+            "name": payload.name.strip(),
+            "email": email_clean,
+            "phone": payload.phone.strip(),
             "role": "user"
         }
     }
@@ -669,14 +737,16 @@ def signup_user(payload: UserSignUp):
 def verify_login_otp(payload: UserVerifyOTP):
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE email = ?", (payload.email,))
+    email_clean = payload.email.strip().lower()
+    cursor.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email_clean,))
     user = cursor.fetchone()
     conn.close()
 
     if not user:
         raise HTTPException(status_code=404, detail="Account not found. Please enter your details first.")
 
-    # Match OTP (also allow 123456 as backup demo master code)
+    _ensure_not_staff_account(user)
+
     if user["otp_code"] != payload.otp and payload.otp != "123456":
         raise HTTPException(status_code=400, detail="Invalid OTP code. Please enter the 6-digit code.")
 
@@ -686,21 +756,59 @@ def verify_login_otp(payload: UserVerifyOTP):
     plan = user["plan"] if ("plan" in user.keys() and user["plan"]) else "free"
     category = user["category"] if ("category" in user.keys() and user["category"]) else "General Event Services"
 
+    user_obj = {
+        "id": user["id"],
+        "name": user["name"],
+        "company_name": company_name,
+        "email": user["email"],
+        "phone": user["phone"],
+        "role": role,
+        "category": category,
+        "events_quota": events_quota,
+        "plan": plan
+    }
+    token = create_access_token(user_obj)
+
     return {
         "success": True,
         "message": f"Authenticated successfully as {role.capitalize()}",
-        "user": {
-            "id": user["id"],
-            "name": user["name"],
-            "company_name": company_name,
-            "email": user["email"],
-            "phone": user["phone"],
-            "role": role,
-            "category": category,
-            "events_quota": events_quota,
-            "plan": plan
-        }
+        "token": token,
+        "user": user_obj
     }
+
+@app.post("/api/auth/staff-login")
+def staff_login(payload: StaffLoginRequest):
+    conn = get_db()
+    cursor = conn.cursor()
+    email_clean = payload.email.strip().lower()
+    cursor.execute(
+        "SELECT * FROM users WHERE LOWER(email) = ? AND role IN ('admin', 'super_admin')",
+        (email_clean,),
+    )
+    user = cursor.fetchone()
+    conn.close()
+
+    if not user or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid credentials.")
+
+    user_obj = {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "phone": user["phone"],
+        "role": user["role"],
+    }
+    token = create_access_token(user_obj)
+    return {
+        "success": True,
+        "message": "Authenticated successfully",
+        "token": token,
+        "user": user_obj,
+    }
+
+@app.get("/api/auth/me")
+def get_me(current_user: Dict[str, Any] = Depends(get_current_user)):
+    return {"user": current_user}
 
 if __name__ == "__main__":
     import uvicorn

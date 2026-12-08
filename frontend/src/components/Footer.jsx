@@ -75,27 +75,24 @@ export default function Footer({ onSelectEventType }) {
             {/* 3-Column Systematic Grid — Phone Numbers, Emails, Office Location (Zero Overlap) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
 
-              {/* 1. Office Phone Numbers */}
+              {/* 1. In-Platform Concierge Desk (Zero off-platform WhatsApp disclosure) */}
               <div className="p-4 sm:p-5 rounded-[10px] bg-[#110C09]/80 border border-[#3A2C23] flex flex-col justify-between gap-3 min-w-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-[7px] bg-[#D94204]/15 border border-[#D94204]/30 flex items-center justify-center shrink-0">
                     <Phone className="w-4 h-4 text-[#FA5A0F]" />
                   </div>
                   <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#E4B35A]">
-                    Office Numbers
+                    In-Platform Concierge Desk
                   </span>
                 </div>
 
-                <div className="space-y-2">
-                  {OFFICE_CONTACT.phones.map((phone) => (
-                    <a
-                      key={phone.raw}
-                      href={phone.tel}
-                      className="block text-sm sm:text-[15px] font-semibold text-[#FBF5EC] hover:text-[#FA5A0F] transition-colors tracking-wide"
-                    >
-                      {phone.display}
-                    </a>
-                  ))}
+                <div className="space-y-1.5">
+                  <p className="text-xs text-[#D4C4B4] leading-relaxed">
+                    Request quotes, send voice notes, schedule Google Meet, or request a callback directly inside your Udhbhava Event Workspace.
+                  </p>
+                  <span className="block text-[11px] font-semibold text-[#FA5A0F]">
+                    Verified Quotes &amp; OTP Invoices Inside Platform
+                  </span>
                 </div>
               </div>
 
@@ -106,7 +103,7 @@ export default function Footer({ onSelectEventType }) {
                     <Mail className="w-4 h-4 text-[#FA5A0F]" />
                   </div>
                   <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#E4B35A]">
-                    Office Emails
+                    Office Email
                   </span>
                 </div>
 

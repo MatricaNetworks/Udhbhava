@@ -13,7 +13,7 @@ import FinalCTA from './components/FinalCTA';
 import ProfileSection from './components/ProfileSection';
 import Footer from './components/Footer';
 
-// Modals
+// Modals & Portals
 import PlanningWizardModal from './components/PlanningWizardModal';
 import ManageEventsDrawer from './components/ManageEventsDrawer';
 import VenueDetailModal from './components/VenueDetailModal';
@@ -23,10 +23,24 @@ import VendorOnboardingModal from './components/VendorOnboardingModal';
 import AuthModal from './components/AuthModal';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import OfflineNotification from './components/OfflineNotification';
+import EntryAuthGate from './components/EntryAuthGate';
+import StaffLoginScreen from './components/StaffLoginScreen';
+import AdminPortal from './components/AdminPortal';
+import SuperAdminPortal from './components/SuperAdminPortal';
+import LeadWorkspace from './components/LeadWorkspace';
 
-import { ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import {
+  apiFetch,
+  clearAuthSession,
+  getStoredToken,
+  getStoredUser,
+  saveAuthSession,
+} from './utils/api';
 
 export default function App() {
+  const [routePath, setRoutePath] = useState(() => window.location.pathname || '/');
+
   // Theme state
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('udhbhava_theme');
@@ -34,23 +48,19 @@ export default function App() {
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
-  // User Authentication State (Persisted in localStorage)
+  // Authoritative Session State (requires both user object and JWT token)
   const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('udhbhava_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
+    const token = getStoredToken();
+    const user = getStoredUser();
+    return token && user ? user : null;
   });
 
-  // Data states
+  // Catalog & Lead Data States
   const [eventTypes, setEventTypes] = useState([]);
   const [serviceCategories, setServiceCategories] = useState([]);
   const [services, setServices] = useState([]);
   const [venues, setVenues] = useState([]);
   const [planningRequests, setPlanningRequests] = useState([]);
-  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Modals & Drawers state
   const [planningModalOpen, setPlanningModalOpen] = useState(false);
@@ -61,18 +71,21 @@ export default function App() {
     guestCount: 200,
     services: ['venue', 'decoration', 'catering', 'photography'],
     location: 'Bengaluru',
-    budget: 'Signature Production (Custom Quote)'
+    budget: 'Signature Production (Custom Quote)',
+    venuePreference: '',
   });
 
   const [manageEventsOpen, setManageEventsOpen] = useState(false);
+  const [activeWorkspaceLeadId, setActiveWorkspaceLeadId] = useState(null);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authTab, setAuthTab] = useState('user'); // 'user' | 'vendor'
+  const [authTab, setAuthTab] = useState('user');
   const [selectedVenue, setSelectedVenue] = useState(null);
   const [selectedService, setSelectedService] = useState(null);
+  const [pendingIntent, setPendingIntent] = useState(null);
+  const [authNotice, setAuthNotice] = useState('');
 
-  // Notification Toast state
   const [toast, setToast] = useState(null);
 
   const showToast = (message) => {
@@ -80,16 +93,73 @@ export default function App() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const handleLoginSuccess = (user) => {
+  const navigateTo = (path) => {
+    window.history.pushState({}, '', path);
+    setRoutePath(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goToAuthPage = (mode = 'host', notice = '') => {
+    setAuthNotice(notice);
+    navigateTo(mode === 'host' ? '/signup' : '/signin');
+  };
+
+  useEffect(() => {
+    const onPop = () => setRoutePath(window.location.pathname || '/');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Verify stored token against backend on initial mount
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) return;
+    apiFetch('/api/auth/me')
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user) {
+            setCurrentUser(data.user);
+            saveAuthSession(token, data.user);
+          }
+        } else {
+          clearAuthSession();
+          setCurrentUser(null);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLoginSuccess = (user, token) => {
+    if (token) saveAuthSession(token, user);
     setCurrentUser(user);
-    localStorage.setItem('udhbhava_user', JSON.stringify(user));
-    showToast(`Welcome, ${user.company_name || user.name}!`);
+    setAuthNotice('');
+
+    if (user.role === 'user' || user.role === 'vendor') {
+      if (routePath === '/signin' || routePath === '/signup') {
+        navigateTo('/');
+      }
+      if (pendingIntent?.type === 'planning' && pendingIntent.config) {
+        setPlanningConfig(pendingIntent.config);
+        setPlanningModalOpen(true);
+      } else if (pendingIntent?.type === 'events') {
+        setManageEventsOpen(true);
+      }
+      setPendingIntent(null);
+      showToast(`Welcome, ${user.name}!`);
+    }
   };
 
   const handleLogout = () => {
+    clearAuthSession();
     setCurrentUser(null);
-    localStorage.removeItem('udhbhava_user');
-    showToast("Signed out successfully.");
+    setPlanningRequests([]);
+    setActiveWorkspaceLeadId(null);
+    setManageEventsOpen(false);
+    if (routePath === '/admin' || routePath === '/oversight') {
+      navigateTo('/');
+    }
+    showToast('Signed out successfully.');
   };
 
   // Sync dark mode class
@@ -103,36 +173,38 @@ export default function App() {
     }
   }, [darkMode]);
 
-  const toggleDarkMode = () => {
-    setDarkMode(prev => !prev);
-  };
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
 
-  // Fetch initial data from backend API
-  const fetchData = async () => {
+  // Fetch catalog & user's own leads when authenticated
+  const fetchCatalogAndLeads = async () => {
     try {
-      const [etRes, catRes, svcRes, venRes, reqRes] = await Promise.all([
+      const [etRes, catRes, svcRes, venRes] = await Promise.all([
         fetch('/api/event-types'),
         fetch('/api/service-categories'),
         fetch('/api/services'),
         fetch('/api/venues'),
-        fetch('/api/planning-requests')
       ]);
-
       if (etRes.ok) setEventTypes(await etRes.json());
       if (catRes.ok) setServiceCategories(await catRes.json());
       if (svcRes.ok) setServices(await svcRes.json());
       if (venRes.ok) setVenues(await venRes.json());
-      if (reqRes.ok) setPlanningRequests(await reqRes.json());
-      setDataLoaded(true);
+
+      if (getStoredToken() && currentUser && currentUser.role === 'user') {
+        const leadsRes = await apiFetch('/api/leads');
+        if (leadsRes.ok) {
+          setPlanningRequests(await leadsRes.json());
+        }
+      }
     } catch (err) {
-      console.error("Error fetching data from API:", err);
+      console.error('Error fetching data from API:', err);
     }
   };
 
   useEffect(() => {
-    fetchData();
+    fetchCatalogAndLeads();
+  }, [currentUser?.id, currentUser?.role]);
 
-    // Keyboard shortcut for Search (Cmd+K or Ctrl+K)
+  useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
@@ -144,27 +216,52 @@ export default function App() {
   }, []);
 
   // Handlers
-  const handleOpenPlanning = (overrideType = 'wedding', guestCount = 150, servicesList = null, loc = null, bud = null) => {
+  const handleOpenPlanning = (
+    overrideType = 'wedding',
+    guestCount = 150,
+    servicesList = null,
+    loc = null,
+    bud = null,
+    venuePref = ''
+  ) => {
     const activeLoc = loc || userLocation;
     const activeBud = bud || userBudget;
-    setPlanningConfig({
+    const nextConfig = {
       eventType: overrideType,
-      guestCount: guestCount,
+      guestCount,
       services: servicesList || ['venue', 'decoration', 'catering', 'photography'],
       location: activeLoc,
-      budget: activeBud
-    });
+      budget: activeBud,
+      venuePreference: venuePref,
+    };
+
+    if (!currentUser) {
+      setPendingIntent({ type: 'planning', config: nextConfig });
+      goToAuthPage(
+        'host',
+        'Please sign up or sign in to proceed with event planning, map disclosure, and quotation.'
+      );
+      return;
+    }
+
+    setPlanningConfig(nextConfig);
     setPlanningModalOpen(true);
   };
 
-  const handleSelectEventType = (slug) => {
-    handleOpenPlanning(slug);
+  const handleOpenManageEvents = () => {
+    if (!currentUser) {
+      setPendingIntent({ type: 'events' });
+      goToAuthPage('returning', 'Sign in or sign up to view your planned events and live quote workspaces.');
+      return;
+    }
+    setManageEventsOpen(true);
   };
+
+  const handleSelectEventType = (slug) => handleOpenPlanning(slug);
 
   const handleApplyLocationAndBudget = ({ location, budget, guestCount }) => {
     setUserLocation(location);
     setUserBudget(budget);
-    showToast(`Event brief set for ${location} (${budget.replace(' (Custom Quote)', '')})`);
     handleOpenPlanning('wedding', guestCount, null, location, budget);
   };
 
@@ -172,28 +269,27 @@ export default function App() {
     if (type === 'event') {
       handleOpenPlanning(item.slug);
     } else if (type === 'venue') {
-      // Find full venue object or construct
-      const full = venues.find(v => v.id === item.id) || item;
+      const full = venues.find((v) => v.id === item.id) || item;
       setSelectedVenue(full);
     } else if (type === 'service') {
-      const full = services.find(s => s.id === item.id) || item;
+      const full = services.find((s) => s.id === item.id) || item;
       setSelectedService(full);
     }
   };
 
   const handlePlanningSubmitted = (newRequest) => {
-    setPlanningRequests(prev => [newRequest, ...prev]);
-    showToast(`Planning request ${newRequest.reference_no} submitted successfully!`);
+    setPlanningRequests((prev) => [newRequest, ...prev]);
+    showToast(`Lead ${newRequest.reference_no} created! Live negotiation channel ready.`);
   };
 
   const handleRequestVenueBooking = (venue) => {
-    handleOpenPlanning('wedding', 250, ['venue', 'decoration', 'catering']);
-    showToast(`Booking inquiry initiated for ${venue.name}`);
+    handleOpenPlanning('wedding', 250, ['venue', 'decoration', 'catering'], venue.city, null, venue.name);
+    showToast(`Pin exact location & date for ${venue.name}`);
   };
 
   const handleBookService = (service) => {
-    handleOpenPlanning('wedding', 150, [service.category_slug, 'venue', 'decoration']);
-    showToast(`Inquiry initiated for ${service.title}`);
+    handleOpenPlanning('wedding', 150, [service.category_slug, 'venue', 'decoration'], service.city);
+    showToast(`Pin exact event details for ${service.title}`);
   };
 
   const scrollToServices = () => {
@@ -201,13 +297,57 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // ==================== ROLE-BASED & ROUTE-BASED PORTAL GATING ====================
+
+  if (currentUser?.role === 'super_admin') {
+    return <SuperAdminPortal currentUser={currentUser} onLogout={handleLogout} />;
+  }
+
+  if (currentUser?.role === 'admin') {
+    return <AdminPortal currentUser={currentUser} onLogout={handleLogout} />;
+  }
+
+  if (routePath === '/oversight') {
+    return (
+      <StaffLoginScreen
+        portalMode="oversight"
+        onLoginSuccess={handleLoginSuccess}
+        onBackToSite={() => navigateTo('/')}
+      />
+    );
+  }
+
+  if (routePath === '/admin') {
+    return (
+      <StaffLoginScreen
+        portalMode="admin"
+        onLoginSuccess={handleLoginSuccess}
+        onBackToSite={() => navigateTo('/')}
+      />
+    );
+  }
+
+  // Dedicated Sign In / Sign Up page when guest chooses to proceed
+  if (!currentUser && (routePath === '/signin' || routePath === '/signup')) {
+    return (
+      <EntryAuthGate
+        initialMode={routePath === '/signin' ? 'returning' : 'host'}
+        pendingNotice={authNotice}
+        onLoginSuccess={handleLoginSuccess}
+        onBackToExplore={() => {
+          setPendingIntent(null);
+          setAuthNotice('');
+          navigateTo('/');
+        }}
+        onGoToOperations={() => navigateTo('/admin')}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF5EE] dark:bg-[#110C09] text-[#1C1410] dark:text-[#FBF5EC] font-sans transition-colors duration-200">
-
-      {/* Offline Status Detector & Notification */}
       <OfflineNotification />
 
-      {/* Toast Notification */}
       {toast && (
         <div className="fixed top-24 right-4 z-50 p-4 rounded-[12px] bg-[#1C1410] dark:bg-white text-white dark:text-[#1C1410] shadow-2xl flex items-center gap-3 border border-white/10 dark:border-black/10 animate-fade-in text-xs font-semibold">
           <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
@@ -215,101 +355,98 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Header / Navigation */}
       <Navbar
         darkMode={darkMode}
         toggleDarkMode={toggleDarkMode}
         onOpenPlanning={() => handleOpenPlanning('wedding')}
         onOpenSearch={() => setSearchModalOpen(true)}
-        onOpenManageEvents={() => setManageEventsOpen(true)}
+        onOpenManageEvents={handleOpenManageEvents}
         onOpenVendorOnboarding={() => setVendorModalOpen(true)}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenAuth={() => goToAuthPage('returning')}
         currentUser={currentUser}
         onLogout={handleLogout}
         activeRequestsCount={planningRequests.length}
       />
 
-      {/* Main Content Container */}
       <main>
-        {/* 1. HERO: "What are you planning?" */}
         <Hero
           onStartPlanning={() => handleOpenPlanning('wedding')}
           onExploreServices={scrollToServices}
           onSelectEventType={handleSelectEventType}
         />
 
-        {/* 2. EVENT TYPE SELECTOR: Sophisticated Asymmetrical Grid */}
-        <EventTypeSelector
-          eventTypes={eventTypes}
-          onSelectEvent={handleSelectEventType}
-        />
+        <EventTypeSelector eventTypes={eventTypes} onSelectEvent={handleSelectEventType} />
 
-        {/* 3. EVERYTHING YOUR EVENT NEEDS: Services Grid */}
         <ServiceGrid
           services={services}
           categories={serviceCategories}
           onExploreService={(svc) => setSelectedService(svc)}
         />
 
-        {/* 4. FEATURED VENUES: "Find the perfect place" */}
-        <VenueGrid
-          venues={venues}
-          onViewVenue={(ven) => setSelectedVenue(ven)}
-        />
+        <VenueGrid venues={venues} onViewVenue={(ven) => setSelectedVenue(ven)} />
 
-        {/* 5. WEDDING FEATURE: Editorial Signature Suite */}
         <WeddingFeature
-          onPlanWedding={() => handleOpenPlanning('wedding', 350, ['venue', 'decoration', 'catering', 'photography', 'videography', 'music-dj', 'makeup-styling'])}
+          onPlanWedding={() =>
+            handleOpenPlanning('wedding', 350, [
+              'venue',
+              'decoration',
+              'catering',
+              'photography',
+              'videography',
+              'music-dj',
+              'makeup-styling',
+            ])
+          }
         />
 
-        {/* 6. CORPORATE FEATURE: Enterprise & Conference Solutions */}
         <CorporateFeature
-          onPlanCorporate={() => handleOpenPlanning('corporate', 200, ['venue', 'event-planning', 'catering', 'videography'])}
+          onPlanCorporate={() =>
+            handleOpenPlanning('corporate', 200, ['venue', 'event-planning', 'catering', 'videography'])
+          }
         />
 
-        {/* 7. DESTINATION & BUDGET PLANNER */}
         <LocationBudgetPlanner
           onApplyLocationAndBudget={handleApplyLocationAndBudget}
           currentLocation={userLocation}
           currentBudget={userBudget}
         />
 
-        {/* 8. HOW IT WORKS: 4-Step Clean Visual Timeline */}
         <HowItWorks />
 
-        {/* 9. WHY UDHBHAVA: "Everything in one place" */}
         <WhyChooseUs />
 
-        {/* 10. HOMEPAGE PROFILE & ACCOUNT STUDIO (USER & VENDOR WITH LOGOUT) */}
         <ProfileSection
           currentUser={currentUser}
           onLogout={handleLogout}
           onOpenAuth={(tab) => {
-            setAuthTab(tab || 'user');
-            setAuthModalOpen(true);
+            if (tab === 'vendor') {
+              setAuthTab('vendor');
+              setAuthModalOpen(true);
+            } else {
+              goToAuthPage('host');
+            }
           }}
-          onOpenManageEvents={() => setManageEventsOpen(true)}
+          onOpenManageEvents={handleOpenManageEvents}
+          onStartPlanning={() => handleOpenPlanning('wedding')}
           requestsCount={planningRequests.length}
         />
 
-        {/* 11. FINAL HOMEPAGE CTA: "Let's plan something unforgettable" */}
         <FinalCTA
           onStartPlanning={() => handleOpenPlanning('wedding')}
           onExploreServices={scrollToServices}
         />
       </main>
 
-      {/* Footer */}
       <Footer onSelectEventType={handleSelectEventType} />
 
-      {/* Mobile Sticky Planning Bar (Section 32) */}
+      {/* Mobile Sticky Planning Bar */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#110C09]/95 backdrop-blur-md border-t border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between shadow-lg">
         <div>
           <span className="text-[10px] uppercase font-bold tracking-wider text-[#877568] dark:text-[#9E8B7C] block">
             What are you planning?
           </span>
           <span className="text-xs font-bold text-[#1C1410] dark:text-[#FBF5EC]">
-            Bring it together
+            Pin Venue &amp; Quote Live
           </span>
         </div>
         <button
@@ -330,8 +467,10 @@ export default function App() {
         initialServices={planningConfig.services}
         initialLocation={planningConfig.location}
         initialBudget={planningConfig.budget}
+        initialVenuePreference={planningConfig.venuePreference}
         currentUser={currentUser}
         onPlanningSubmitted={handlePlanningSubmitted}
+        onOpenWorkspace={(leadId) => setActiveWorkspaceLeadId(leadId)}
       />
 
       <ManageEventsDrawer
@@ -339,12 +478,27 @@ export default function App() {
         onClose={() => setManageEventsOpen(false)}
         requests={planningRequests}
         onPlanNewEvent={() => handleOpenPlanning('wedding')}
+        onOpenWorkspace={(leadId) => setActiveWorkspaceLeadId(leadId)}
         currentUser={currentUser}
-        onOpenAuth={(tab) => {
-          setAuthTab(tab || 'user');
-          setAuthModalOpen(true);
-        }}
+        onOpenAuth={() => goToAuthPage('returning')}
       />
+
+      {activeWorkspaceLeadId && (
+        <LeadWorkspace
+          leadId={activeWorkspaceLeadId}
+          mode="user"
+          currentUser={currentUser}
+          onClose={() => {
+            setActiveWorkspaceLeadId(null);
+            fetchCatalogAndLeads();
+          }}
+          onLeadUpdated={(updated) => {
+            setPlanningRequests((prev) =>
+              prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+            );
+          }}
+        />
+      )}
 
       <VenueDetailModal
         venue={selectedVenue}
@@ -364,10 +518,7 @@ export default function App() {
         onSelectResult={handleSearchResult}
       />
 
-      <VendorOnboardingModal
-        isOpen={vendorModalOpen}
-        onClose={() => setVendorModalOpen(false)}
-      />
+      <VendorOnboardingModal isOpen={vendorModalOpen} onClose={() => setVendorModalOpen(false)} />
 
       <AuthModal
         isOpen={authModalOpen}
@@ -376,9 +527,7 @@ export default function App() {
         onLoginSuccess={handleLoginSuccess}
       />
 
-      {/* Cookie Policy & Preferences Consent Banner */}
       <CookieConsentBanner />
-
     </div>
   );
 }

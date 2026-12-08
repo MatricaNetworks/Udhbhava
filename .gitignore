@@ -21,10 +21,16 @@ env/
 *.sqlite
 *.sqlite3
 
-# Environment variables
+# Environment & local secrets
 .env
 .env.*
 !.env.example
+.jwt_secret
+backend/.jwt_secret
+.pytest_cache/
+backend/.pytest_cache/
+backend/uploads/recordings/*
+!backend/uploads/recordings/.gitkeep
 
 # Logs & Editor/OS files
 *.log

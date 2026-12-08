@@ -11,19 +11,15 @@ import {
   CalendarCheck, 
   ArrowRight,
   MessageSquare,
-  PhoneCall,
-  Lock,
-  Layers,
-  Award,
-  ArrowUpRight
+  Award
 } from 'lucide-react';
-import { OFFICE_CONTACT, buildQuoteWhatsAppUrl } from '../utils/contact';
 
 export default function ProfileSection({ 
   currentUser, 
   onLogout, 
   onOpenAuth, 
   onOpenManageEvents,
+  onStartPlanning = () => {},
   requestsCount = 0 
 }) {
   return (
@@ -206,27 +202,22 @@ export default function ProfileSection({
                 </p>
 
                 <div className="pt-2 flex items-center gap-3">
-                  <a
-                    href={buildQuoteWhatsAppUrl({
-                      subject: 'Direct Event Quote Request',
-                      contactName: currentUser.name,
-                      contactPhone: currentUser.phone,
-                      contactEmail: currentUser.email
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={onStartPlanning}
                     className="flex-1 py-2.5 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                   >
                     <span>Request Quote</span>
-                    <ArrowUpRight className="w-4 h-4" />
-                  </a>
-                  <a
-                    href={OFFICE_CONTACT.phones[0].tel}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenManageEvents}
                     className="flex-1 py-2.5 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] text-[#1C1410] dark:text-[#FBF5EC] hover:bg-[#F3EBE0] dark:hover:bg-[#18110D] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <PhoneCall className="w-4 h-4 text-[#D94204]" />
-                    <span>+91 82775 30621</span>
-                  </a>
+                    <MessageSquare className="w-4 h-4 text-[#D94204]" />
+                    <span>Open Live Quotes</span>
+                  </button>
                 </div>
               </div>
 

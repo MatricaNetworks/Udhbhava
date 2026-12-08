@@ -6,10 +6,8 @@ import {
   Navigation,
   Compass,
   CheckCircle2,
-  Search,
-  ArrowUpRight
+  Search
 } from 'lucide-react';
-import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
 const FALLBACK_IMAGE = '/destinations/bengaluru.jpg';
 
@@ -618,20 +616,14 @@ export default function LocationBudgetPlanner({
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
-                <a
-                  href={buildQuoteWhatsAppUrl({
-                    subject: `Event Quote — ${effectiveLocation}, Karnataka`,
-                    location: `${effectiveLocation}, Karnataka`,
-                    guestCount: guestScale,
-                    productionTier: selectedBudget
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={handleApply}
                   className="w-full py-2.5 rounded-[10px] border border-[#E2D5C5] dark:border-[#3A2C23] bg-[#FAF5EE] dark:bg-[#18110D] hover:border-[#D94204] text-[#1C1410] dark:text-[#FBF5EC] hover:text-[#D94204] dark:hover:text-[#FA5A0F] text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
                 >
-                  <span>Request Direct Quote</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </a>
+                  <span>Pin on OpenStreetMap &amp; Request Quote</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               <p className="text-[11px] text-center text-[#877568] dark:text-[#9E8B7C]">

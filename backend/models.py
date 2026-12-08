@@ -63,17 +63,22 @@ class VenueResponse(BaseModel):
 
 class PlanningRequestCreate(BaseModel):
     event_type: str
-    event_date: Optional[str] = None
+    event_date: str
+    event_time: str
+    place_name: str
+    map_address: str
+    latitude: float
+    longitude: float
     location: Optional[str] = "Bengaluru"
-    guest_count: Optional[int] = 100
+    guest_count: int
     budget_range: Optional[str] = None
     style_vibe: Optional[str] = None
     services_needed: List[str] = []
     venue_preference: Optional[str] = None
     special_notes: Optional[str] = None
-    contact_name: str
-    contact_email: str
-    contact_phone: str
+    contact_name: Optional[str] = None
+    contact_email: Optional[str] = None
+    contact_phone: Optional[str] = None
     estimated_total: Optional[int] = 0
 
 class PlanningRequestResponse(BaseModel):
@@ -81,6 +86,11 @@ class PlanningRequestResponse(BaseModel):
     reference_no: str
     event_type: str
     event_date: Optional[str]
+    event_time: Optional[str] = None
+    place_name: Optional[str] = None
+    map_address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     location: Optional[str]
     guest_count: Optional[int]
     budget_range: Optional[str]
@@ -93,6 +103,7 @@ class PlanningRequestResponse(BaseModel):
     contact_phone: str
     estimated_total: Optional[int]
     status: str
+    lifecycle_stage: Optional[str] = "NEW_LEAD"
     created_at: str
 
 class VendorApplicationCreate(BaseModel):
@@ -119,6 +130,7 @@ class UserSignUp(BaseModel):
 
 class UserSendOTP(BaseModel):
     email: EmailStr
+    name: Optional[str] = None
     phone: Optional[str] = None
 
 class VendorSendOTP(BaseModel):
@@ -133,3 +145,53 @@ class UserVerifyOTP(BaseModel):
 
 class PhoneOTPRequest(BaseModel):
     phone: str
+
+class StaffLoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class LeadMessageCreate(BaseModel):
+    message_type: str = "text"  # text, callback_request, call_log, google_meet
+    content: Optional[str] = ""
+    metadata: Optional[dict] = None
+
+class RecordingUploadRequest(BaseModel):
+    audio_base64: str
+    mime_type: Optional[str] = "audio/webm"
+    duration: Optional[float] = 0.0
+    caption: Optional[str] = ""
+
+class LeadAddonCreate(BaseModel):
+    title: str
+    description: Optional[str] = ""
+    proposed_price: int = 0
+
+class LeadAddonAction(BaseModel):
+    action: str  # approve | reject
+    adjusted_price: Optional[int] = None
+
+class QuoteLineItem(BaseModel):
+    title: str
+    category: Optional[str] = "Production"
+    quantity: int = 1
+    unit_price: int = 0
+
+class QuoteRevisionCreate(BaseModel):
+    items: List[QuoteLineItem]
+    discount_type: str = "flat"  # flat | percent
+    discount_value: float = 0.0
+    price_adjustment: int = 0
+    adjustment_reason: Optional[str] = ""
+    tax_percent: float = 18.0
+    notes: Optional[str] = ""
+    is_final: bool = False
+
+class QuoteCounterRequest(BaseModel):
+    note: str
+    target_budget: Optional[int] = None
+
+class InvoiceOTPVerifyRequest(BaseModel):
+    otp: str
+
+class CallingNumberUpdateRequest(BaseModel):
+    calling_number: str

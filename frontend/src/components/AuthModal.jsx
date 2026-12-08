@@ -15,6 +15,8 @@ import {
   User
 } from 'lucide-react';
 
+import { saveAuthSession } from '../utils/api';
+
 export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab = 'user' }) {
   const [activeTab, setActiveTab] = useState(initialTab); // 'user' | 'vendor'
   
@@ -75,6 +77,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          name: userName.trim() || undefined,
           email: userEmail.trim().toLowerCase(),
           phone: userPhone.trim() || '+91 98000 00000'
         })
@@ -162,9 +165,12 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
 
       const data = await res.json();
       if (res.ok && data.success) {
+        if (data.token) {
+          saveAuthSession(data.token, data.user);
+        }
         setLoggedInProfile(data.user);
         if (onLoginSuccess) {
-          onLoginSuccess(data.user);
+          onLoginSuccess(data.user, data.token);
         }
         setTimeout(() => {
           onClose();
@@ -468,7 +474,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess, initialTab 
                       </div>
                       <div className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
-                        <span className="truncate">Direct Client WhatsApp</span>
+                        <span className="truncate">In-Platform Lead Desk</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />

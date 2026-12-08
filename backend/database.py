@@ -158,9 +158,194 @@ def init_db():
     )
     """)
 
+    # Live Lead Messaging Channel (Text, Voice Recordings, Callback, Call, Google Meet, Quote/Milestone Cards)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS lead_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id INTEGER NOT NULL,
+        sender_role TEXT NOT NULL,
+        sender_name TEXT NOT NULL,
+        sender_email TEXT,
+        message_type TEXT DEFAULT 'text',
+        content TEXT,
+        metadata_json TEXT,
+        audio_url TEXT,
+        audio_duration REAL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (lead_id) REFERENCES planning_requests (id)
+    )
+    """)
+
+    # Multi-round Quote Revisions (Discounts, Price Increases/Decreases, Finalization)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS quote_revisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id INTEGER NOT NULL,
+        revision_no INTEGER NOT NULL,
+        created_by_role TEXT NOT NULL,
+        created_by_name TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        subtotal INTEGER DEFAULT 0,
+        discount_type TEXT DEFAULT 'flat',
+        discount_value REAL DEFAULT 0,
+        discount_amount INTEGER DEFAULT 0,
+        price_adjustment INTEGER DEFAULT 0,
+        adjustment_reason TEXT,
+        tax_percent REAL DEFAULT 18,
+        tax_amount INTEGER DEFAULT 0,
+        grand_total INTEGER DEFAULT 0,
+        notes TEXT,
+        is_final INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'sent',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (lead_id) REFERENCES planning_requests (id)
+    )
+    """)
+
+    # Add-ons proposed by either Client or Admin
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS lead_addons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id INTEGER NOT NULL,
+        proposed_by_role TEXT NOT NULL,
+        proposed_by_name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        proposed_price INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (lead_id) REFERENCES planning_requests (id)
+    )
+    """)
+
+    # Final OTP-verified Invoices
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        invoice_number TEXT UNIQUE NOT NULL,
+        lead_id INTEGER UNIQUE NOT NULL,
+        quote_revision_id INTEGER NOT NULL,
+        client_name TEXT NOT NULL,
+        client_email TEXT NOT NULL,
+        client_phone TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        event_date TEXT,
+        event_time TEXT,
+        place_name TEXT,
+        map_address TEXT,
+        latitude REAL,
+        longitude REAL,
+        guest_count INTEGER,
+        items_json TEXT NOT NULL,
+        subtotal INTEGER DEFAULT 0,
+        discount_amount INTEGER DEFAULT 0,
+        price_adjustment INTEGER DEFAULT 0,
+        tax_percent REAL DEFAULT 18,
+        tax_amount INTEGER DEFAULT 0,
+        grand_total INTEGER DEFAULT 0,
+        negotiation_rounds INTEGER DEFAULT 1,
+        terms_version TEXT DEFAULT 'UDHBHAVA-TC-2026-v1',
+        terms_accepted_at TEXT,
+        otp_verified_at TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (lead_id) REFERENCES planning_requests (id)
+    )
+    """)
+
+    # Platform Settings (e.g. Calling number configurable later; never discloses WhatsApp)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS platform_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    _ensure_column(cursor, "users", "role", "TEXT DEFAULT 'user'")
+    _ensure_column(cursor, "users", "password_hash", "TEXT")
+    _ensure_column(cursor, "users", "session_token", "TEXT")
+    _ensure_column(cursor, "users", "company_name", "TEXT")
+    _ensure_column(cursor, "users", "category", "TEXT")
+    _ensure_column(cursor, "users", "events_quota", "INTEGER DEFAULT 3")
+    _ensure_column(cursor, "users", "plan", "TEXT DEFAULT 'free'")
+
+    _ensure_column(cursor, "planning_requests", "user_id", "INTEGER")
+    _ensure_column(cursor, "planning_requests", "event_time", "TEXT")
+    _ensure_column(cursor, "planning_requests", "place_name", "TEXT")
+    _ensure_column(cursor, "planning_requests", "map_address", "TEXT")
+    _ensure_column(cursor, "planning_requests", "latitude", "REAL")
+    _ensure_column(cursor, "planning_requests", "longitude", "REAL")
+    _ensure_column(cursor, "planning_requests", "lifecycle_stage", "TEXT DEFAULT 'NEW_LEAD'")
+    _ensure_column(cursor, "planning_requests", "negotiation_rounds", "INTEGER DEFAULT 0")
+    _ensure_column(cursor, "planning_requests", "current_quote_id", "INTEGER")
+    _ensure_column(cursor, "planning_requests", "final_quote_id", "INTEGER")
+    _ensure_column(cursor, "planning_requests", "admin_agreed", "INTEGER DEFAULT 0")
+    _ensure_column(cursor, "planning_requests", "user_agreed", "INTEGER DEFAULT 0")
+    _ensure_column(cursor, "planning_requests", "terms_accepted", "INTEGER DEFAULT 0")
+    _ensure_column(cursor, "planning_requests", "terms_accepted_at", "TEXT")
+    _ensure_column(cursor, "planning_requests", "invoice_otp", "TEXT")
+    _ensure_column(cursor, "planning_requests", "invoice_otp_created_at", "TEXT")
+    _ensure_column(cursor, "planning_requests", "invoice_verified_at", "TEXT")
+    _ensure_column(cursor, "planning_requests", "invoice_number", "TEXT")
+
+    _ensure_column(cursor, "quote_revisions", "adjustment_reason", "TEXT")
+
+    os.makedirs(os.path.join(os.path.dirname(__file__), "uploads", "recordings"), exist_ok=True)
+
     conn.commit()
     seed_data(conn)
+    ensure_system_accounts(conn)
     conn.close()
+
+
+def _ensure_column(cursor, table: str, column: str, definition: str):
+    cursor.execute(f"PRAGMA table_info({table})")
+    existing = {row[1] for row in cursor.fetchall()}
+    if column not in existing:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
+def ensure_system_accounts(conn):
+    from auth_utils import hash_password
+
+    cursor = conn.cursor()
+    admin_email = os.environ.get("UDHBHAVA_ADMIN_EMAIL", "admin@udhbhava.com")
+    admin_password = os.environ.get("UDHBHAVA_ADMIN_PASSWORD", "Admin@Udhbhava2026")
+    super_email = os.environ.get("UDHBHAVA_SUPERADMIN_EMAIL", "superadmin@udhbhava.com")
+    super_password = os.environ.get("UDHBHAVA_SUPERADMIN_PASSWORD", "Oversight@Udhbhava2026")
+
+    cursor.execute("SELECT id FROM users WHERE email = ?", (admin_email,))
+    admin_row = cursor.fetchone()
+    admin_hash = hash_password(admin_password)
+    if admin_row:
+        cursor.execute(
+            "UPDATE users SET role = 'admin', password_hash = ?, phone = 'Internal Desk' WHERE id = ?",
+            (admin_hash, admin_row["id"]),
+        )
+    else:
+        cursor.execute(
+            "INSERT INTO users (name, email, phone, role, password_hash) VALUES (?, ?, ?, 'admin', ?)",
+            ("Udhbhava Operations Admin", admin_email, "Internal Desk", admin_hash),
+        )
+
+    cursor.execute("SELECT id FROM users WHERE email = ?", (super_email,))
+    super_row = cursor.fetchone()
+    super_hash = hash_password(super_password)
+    if super_row:
+        cursor.execute(
+            "UPDATE users SET role = 'super_admin', password_hash = ?, phone = 'Oversight Desk' WHERE id = ?",
+            (super_hash, super_row["id"]),
+        )
+    else:
+        cursor.execute(
+            "INSERT INTO users (name, email, phone, role, password_hash) VALUES (?, ?, ?, 'super_admin', ?)",
+            ("Executive Oversight", super_email, "Oversight Desk", super_hash),
+        )
+
+    cursor.execute(
+        "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('calling_number', '')"
+    )
+    conn.commit()
 
 def seed_data(conn):
     cursor = conn.cursor()

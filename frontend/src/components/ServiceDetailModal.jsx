@@ -6,10 +6,8 @@ import {
   Check, 
   Sparkles, 
   ArrowRight,
-  ArrowUpRight,
   ShieldCheck 
 } from 'lucide-react';
-import { buildQuoteWhatsAppUrl } from '../utils/contact';
 
 export default function ServiceDetailModal({ service, onClose, onBookService }) {
   if (!service) return null;
@@ -126,20 +124,17 @@ export default function ServiceDetailModal({ service, onClose, onBookService }) 
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
-              <a
-                href={buildQuoteWhatsAppUrl({
-                  subject: `Service Quote — ${service.title}`,
-                  location: service.location,
-                  services: [service.category_slug ? service.category_slug.replace('-', ' ') : service.title],
-                  specialNotes: `Requested service: ${service.title} by ${service.provider_name}`
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onBookService(service);
+                }}
                 className="h-11 px-6 rounded-[10px] bg-[#D94204] hover:bg-[#B53402] text-white text-xs font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
               >
                 <span>Request Quote</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
