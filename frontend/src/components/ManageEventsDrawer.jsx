@@ -94,7 +94,7 @@ export default function ManageEventsDrawer({
                     In-Platform Production Concierge
                   </span>
                   <span className="text-[#57483E] dark:text-[#D4C4B4]">
-                    Open any event below to chat live, send voice notes, request a callback, join Google Meet, or confirm your invoice.
+                    Open any event below to chat live, start inbuilt audio/video calls, record audio notes, request a callback, or confirm your invoice.
                   </span>
                 </div>
               </div>

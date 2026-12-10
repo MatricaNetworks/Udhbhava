@@ -5,6 +5,7 @@ import json
 import os
 import random
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -27,7 +28,6 @@ from auth_utils import (
 )
 from database import get_db
 from models import (
-    CallingNumberUpdateRequest,
     InvoiceOTPVerifyRequest,
     LeadAddonAction,
     LeadAddonCreate,
@@ -60,7 +60,9 @@ class ConnectionManager:
         self.lead_rooms: Dict[int, List[Tuple[WebSocket, Dict[str, Any]]]] = {}
         self.lead_watchers: Dict[int, List[WebSocket]] = {}
         self.admin_feed: List[WebSocket] = []
+        self.user_feeds: List[Tuple[WebSocket, int, str]] = []
         self.oversight_feed: List[WebSocket] = []
+        self.active_calls: Dict[str, Dict[str, Any]] = {}
 
     async def connect_lead_participant(self, lead_id: int, ws: WebSocket, user: Dict[str, Any]):
         await ws.accept()
@@ -74,6 +76,10 @@ class ConnectionManager:
     async def connect_admin_feed(self, ws: WebSocket):
         await ws.accept()
         self.admin_feed.append(ws)
+
+    async def connect_user_feed(self, ws: WebSocket, user_id: int, email: str):
+        await ws.accept()
+        self.user_feeds.append((ws, user_id, email.strip().lower()))
 
     async def connect_oversight_feed(self, ws: WebSocket):
         await ws.accept()
@@ -89,6 +95,9 @@ class ConnectionManager:
 
     def disconnect_admin_feed(self, ws: WebSocket):
         self.admin_feed = [s for s in self.admin_feed if s is not ws]
+
+    def disconnect_user_feed(self, ws: WebSocket):
+        self.user_feeds = [(s, uid, em) for (s, uid, em) in self.user_feeds if s is not ws]
 
     def disconnect_oversight_feed(self, ws: WebSocket):
         self.oversight_feed = [s for s in self.oversight_feed if s is not ws]
@@ -133,31 +142,51 @@ class ConnectionManager:
             if u["role"] != sender_role:
                 await self._safe_send(ws, payload)
 
-    async def broadcast_lead_event(self, lead_id: int, event_type: str, data: Dict[str, Any]):
-        payload = {
-            "type": event_type,
-            "lead_id": lead_id,
-            "data": data,
-            "timestamp": now_iso(),
-        }
-
-        # 1. Deliver to visible room participants (User & Admin only)
-        dead_participants = []
-        for ws, _ in self.lead_rooms.get(lead_id, []):
+    async def send_to_lead_participants(
+        self,
+        lead_id: int,
+        payload: Dict[str, Any],
+        target_role: Optional[str] = None,
+        exclude_ws: Optional[WebSocket] = None,
+    ):
+        dead = []
+        for ws, u in self.lead_rooms.get(lead_id, []):
+            if exclude_ws is not None and ws is exclude_ws:
+                continue
+            if target_role is not None and u["role"] != target_role:
+                continue
             if not await self._safe_send(ws, payload):
-                dead_participants.append(ws)
-        for ws in dead_participants:
+                dead.append(ws)
+        for ws in dead:
             self.disconnect_lead_participant(lead_id, ws)
 
-        # 2. Deliver to Admin global feed
-        dead_admin = []
+    async def send_to_lead_user_feed(self, lead_id: int, payload: Dict[str, Any]):
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT user_id, contact_email FROM planning_requests WHERE id = ?", (lead_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if not row:
+            return
+        owner_id = row["user_id"]
+        owner_email = (row["contact_email"] or "").strip().lower()
+        dead = []
+        for ws, uid, em in self.user_feeds:
+            if (owner_id is not None and uid == owner_id) or (owner_email and em == owner_email):
+                if not await self._safe_send(ws, payload):
+                    dead.append(ws)
+        for ws in dead:
+            self.disconnect_user_feed(ws)
+
+    async def send_to_admin_feed(self, payload: Dict[str, Any]):
+        dead = []
         for ws in self.admin_feed:
             if not await self._safe_send(ws, payload):
-                dead_admin.append(ws)
-        for ws in dead_admin:
+                dead.append(ws)
+        for ws in dead:
             self.disconnect_admin_feed(ws)
 
-        # 3. Silently mirror to Super Admin room watchers & global oversight feed
+    async def send_to_oversight(self, lead_id: int, payload: Dict[str, Any]):
         dead_watchers = []
         for ws in self.lead_watchers.get(lead_id, []):
             if not await self._safe_send(ws, payload):
@@ -171,6 +200,24 @@ class ConnectionManager:
                 dead_oversight.append(ws)
         for ws in dead_oversight:
             self.disconnect_oversight_feed(ws)
+
+    async def broadcast_lead_event(self, lead_id: int, event_type: str, data: Dict[str, Any]):
+        payload = {
+            "type": event_type,
+            "lead_id": lead_id,
+            "data": data,
+            "timestamp": now_iso(),
+        }
+
+        # 1. Deliver to visible room participants (User & Admin only)
+        await self.send_to_lead_participants(lead_id, payload)
+
+        # 2. Deliver to Admin & User global feeds
+        await self.send_to_admin_feed(payload)
+        await self.send_to_lead_user_feed(lead_id, payload)
+
+        # 3. Silently mirror to Super Admin room watchers & global oversight feed
+        await self.send_to_oversight(lead_id, payload)
 
     async def broadcast_oversight_only(self, event_type: str, data: Dict[str, Any]):
         payload = {
@@ -375,44 +422,6 @@ def _mask_email(email: str) -> str:
         return "verified***@email"
 
 
-# ==================== PLATFORM CALLING LINE SETTINGS (ZERO WHATSAPP) ====================
-
-@router.get("/api/config/calling-line")
-def get_calling_line(current_user: Dict[str, Any] = Depends(get_current_user)):
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT value FROM platform_settings WHERE key = 'calling_number'")
-    row = cursor.fetchone()
-    conn.close()
-    num = (row["value"] if row else "") or ""
-    return {
-        "calling_number": num,
-        "is_configured": bool(num.strip()),
-    }
-
-
-@router.put("/api/config/calling-line")
-def update_calling_line(
-    payload: CallingNumberUpdateRequest,
-    current_user: Dict[str, Any] = Depends(get_current_user),
-):
-    require_admin(current_user)
-    cleaned = payload.calling_number.strip()
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO platform_settings (key, value, updated_at)
-        VALUES ('calling_number', ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
-        """,
-        (cleaned,),
-    )
-    conn.commit()
-    conn.close()
-    return {"success": True, "calling_number": cleaned, "is_configured": bool(cleaned)}
-
-
 # ==================== LEAD LISTING & WORKSPACE FETCH ====================
 
 @router.get("/api/leads")
@@ -502,7 +511,7 @@ async def post_lead_message(
 ):
     require_user_or_admin(current_user)
 
-    allowed_types = {"text", "callback_request", "call_log", "google_meet"}
+    allowed_types = {"text", "callback_request"}
     if payload.message_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Unsupported message type")
 
@@ -523,29 +532,6 @@ async def post_lead_message(
         if not content:
             content = "Requested a production desk callback"
         meta.setdefault("callback_status", "requested")
-    elif payload.message_type == "call_log":
-        cursor.execute("SELECT value FROM platform_settings WHERE key = 'calling_number'")
-        setting = cursor.fetchone()
-        configured_num = (setting["value"] if setting else "") or ""
-        meta["calling_number_configured"] = bool(configured_num.strip())
-        if not content:
-            content = (
-                "Initiated call to Udhbhava Official Calling Line"
-                if meta["calling_number_configured"]
-                else "Clicked Call — Official calling number will be updated shortly"
-            )
-    elif payload.message_type == "google_meet":
-        meet_url = (meta.get("meet_url") or "").strip()
-        if current_user["role"] == "admin" and not meet_url:
-            meet_url = "https://meet.google.com/new"
-        meta["meet_url"] = meet_url
-        meta.setdefault("meet_status", "scheduled" if meet_url else "requested")
-        if not content:
-            content = (
-                f"Shared Google Meet consultation link"
-                if meet_url
-                else "Requested a Google Meet consultation session"
-            )
 
     msg = _insert_message(
         cursor,
@@ -580,7 +566,7 @@ async def update_lead_message_metadata(
     request: Request,
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
-    """Allow Admin to update callback status or attach a Google Meet link to a requested session."""
+    """Allow Admin to update callback status."""
     require_admin(current_user)
     body = await request.json()
 
@@ -595,11 +581,6 @@ async def update_lead_message_metadata(
     meta = json.loads(msg_row["metadata_json"] or "{}")
     if "callback_status" in body:
         meta["callback_status"] = body["callback_status"]
-    if "meet_url" in body:
-        meta["meet_url"] = body["meet_url"]
-        meta["meet_status"] = "scheduled"
-    if "scheduled_time" in body:
-        meta["scheduled_time"] = body["scheduled_time"]
     if "admin_note" in body:
         meta["admin_note"] = body["admin_note"]
 
@@ -1716,7 +1697,301 @@ def export_oversight_contacts_csv(current_user: Dict[str, Any] = Depends(get_cur
     )
 
 
-# ==================== WEBSOCKET ENDPOINTS ====================
+# ==================== WEBSOCKET LIVE CHAT & WEBRTC CALL SIGNALING ====================
+
+async def _handle_ws_chat_message(lead_id: int, user: Dict[str, Any], payload: Dict[str, Any]):
+    content = (payload.get("content") or "").strip()
+    if not content:
+        return
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (lead_id,))
+    lead_row = cursor.fetchone()
+    if not lead_row:
+        conn.close()
+        return
+
+    msg = _insert_message(
+        cursor,
+        lead_id=lead_id,
+        sender_role=user["role"],
+        sender_name=user["name"],
+        sender_email=user["email"],
+        message_type="text",
+        content=content,
+        metadata={"client_msg_id": payload.get("client_msg_id"), "transport": "websocket"},
+    )
+    if lead_row["lifecycle_stage"] == "NEW_LEAD":
+        cursor.execute(
+            "UPDATE planning_requests SET lifecycle_stage = 'IN_NEGOTIATION', status = 'In Negotiation' WHERE id = ?",
+            (lead_id,),
+        )
+    conn.commit()
+    cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (lead_id,))
+    updated_lead = serialize_lead(cursor.fetchone())
+    conn.close()
+
+    await ws_manager.broadcast_lead_event(lead_id, "new_message", {"message": msg, "lead": updated_lead})
+
+
+async def _handle_call_signal(lead_id: int, user: Dict[str, Any], sig_type: str, payload: Dict[str, Any]):
+    call_id = str(payload.get("call_id") or "").strip() or uuid.uuid4().hex[:12]
+    target_role = "admin" if user["role"] == "user" else "user"
+
+    if sig_type == "call_invite":
+        media_type = "video" if payload.get("media_type") == "video" else "audio"
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (lead_id,))
+        lead_row = cursor.fetchone()
+        if not lead_row:
+            conn.close()
+            return
+
+        call_msg = _insert_message(
+            cursor,
+            lead_id=lead_id,
+            sender_role=user["role"],
+            sender_name=user["name"],
+            sender_email=user["email"],
+            message_type="inbuilt_call",
+            content=f"Inbuilt {media_type.title()} Call · Ringing",
+            metadata={
+                "call_id": call_id,
+                "media_type": media_type,
+                "status": "ringing",
+                "duration_seconds": 0,
+            },
+        )
+        if lead_row["lifecycle_stage"] == "NEW_LEAD":
+            cursor.execute(
+                "UPDATE planning_requests SET lifecycle_stage = 'IN_NEGOTIATION', status = 'In Negotiation' WHERE id = ?",
+                (lead_id,),
+            )
+        conn.commit()
+        cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (lead_id,))
+        updated_lead = serialize_lead(cursor.fetchone())
+        lead_ref = lead_row["reference_no"]
+        lead_place = lead_row["place_name"] or lead_row["location"] or ""
+        conn.close()
+
+        ws_manager.active_calls[call_id] = {
+            "call_id": call_id,
+            "lead_id": lead_id,
+            "media_type": media_type,
+            "caller_role": user["role"],
+            "caller_name": user["name"],
+            "started_at": time.time(),
+            "connected_at": None,
+            "status": "ringing",
+            "message_id": call_msg["id"],
+        }
+
+        await ws_manager.broadcast_lead_event(
+            lead_id, "new_message", {"message": call_msg, "lead": updated_lead}
+        )
+
+        invite_pkt = {
+            "type": "call_invite",
+            "lead_id": lead_id,
+            "data": {
+                "call_id": call_id,
+                "lead_id": lead_id,
+                "reference_no": lead_ref,
+                "place_name": lead_place,
+                "media_type": media_type,
+                "caller_role": user["role"],
+                "caller_name": user["name"],
+                "message_id": call_msg["id"],
+            },
+            "timestamp": now_iso(),
+        }
+        await ws_manager.send_to_lead_participants(lead_id, invite_pkt, target_role=target_role)
+        if target_role == "admin":
+            await ws_manager.send_to_admin_feed(invite_pkt)
+        else:
+            await ws_manager.send_to_lead_user_feed(lead_id, invite_pkt)
+
+        await ws_manager.send_to_oversight(
+            lead_id,
+            {
+                "type": "call_event",
+                "lead_id": lead_id,
+                "data": {**invite_pkt["data"], "status": "ringing"},
+                "timestamp": now_iso(),
+            },
+        )
+        return
+
+    call_info = ws_manager.active_calls.get(call_id)
+    media_type = (call_info["media_type"] if call_info else payload.get("media_type")) or "audio"
+    msg_id = call_info["message_id"] if call_info else payload.get("message_id")
+
+    if sig_type == "call_accept":
+        if call_info:
+            call_info["status"] = "connected"
+            call_info["connected_at"] = time.time()
+
+        updated_msg = None
+        if msg_id:
+            conn = get_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM lead_messages WHERE id = ?", (msg_id,))
+            row = cursor.fetchone()
+            if row:
+                meta = json.loads(row["metadata_json"] or "{}")
+                meta["status"] = "connected"
+                cursor.execute(
+                    "UPDATE lead_messages SET content = ?, metadata_json = ? WHERE id = ?",
+                    (f"Inbuilt {media_type.title()} Call · Connected", json.dumps(meta), msg_id),
+                )
+                conn.commit()
+                cursor.execute("SELECT * FROM lead_messages WHERE id = ?", (msg_id,))
+                updated_msg = serialize_message(cursor.fetchone())
+            conn.close()
+
+        accept_pkt = {
+            "type": "call_accept",
+            "lead_id": lead_id,
+            "data": {
+                "call_id": call_id,
+                "lead_id": lead_id,
+                "media_type": media_type,
+                "accepted_by_role": user["role"],
+                "accepted_by_name": user["name"],
+            },
+            "timestamp": now_iso(),
+        }
+        await ws_manager.send_to_lead_participants(lead_id, accept_pkt)
+        dismiss_pkt = {
+            "type": "call_dismiss",
+            "lead_id": lead_id,
+            "data": {"call_id": call_id, "status": "connected"},
+            "timestamp": now_iso(),
+        }
+        await ws_manager.send_to_admin_feed(dismiss_pkt)
+        await ws_manager.send_to_lead_user_feed(lead_id, dismiss_pkt)
+
+        if updated_msg:
+            await ws_manager.broadcast_lead_event(lead_id, "message_updated", {"message": updated_msg})
+        await ws_manager.send_to_oversight(
+            lead_id,
+            {
+                "type": "call_event",
+                "lead_id": lead_id,
+                "data": {**accept_pkt["data"], "status": "connected"},
+                "timestamp": now_iso(),
+            },
+        )
+        return
+
+    if sig_type in ("call_reject", "call_cancel", "call_end"):
+        duration_seconds = 0
+        if call_info and call_info.get("connected_at"):
+            duration_seconds = max(1, int(round(time.time() - call_info["connected_at"])))
+
+        if sig_type == "call_reject":
+            final_status = "declined"
+        elif sig_type == "call_cancel":
+            final_status = "missed"
+        else:
+            final_status = "ended" if duration_seconds > 0 else "missed"
+
+        if duration_seconds > 0:
+            mins, secs = divmod(duration_seconds, 60)
+            summary = f"Inbuilt {media_type.title()} Call · {mins:02d}:{secs:02d}"
+        else:
+            summary = f"Inbuilt {media_type.title()} Call · {final_status.title()}"
+
+        updated_msg = None
+        if msg_id:
+            conn = get_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM lead_messages WHERE id = ?", (msg_id,))
+            row = cursor.fetchone()
+            if row:
+                meta = json.loads(row["metadata_json"] or "{}")
+                meta["status"] = final_status
+                meta["duration_seconds"] = duration_seconds
+                cursor.execute(
+                    "UPDATE lead_messages SET content = ?, metadata_json = ? WHERE id = ?",
+                    (summary, json.dumps(meta), msg_id),
+                )
+                conn.commit()
+                cursor.execute("SELECT * FROM lead_messages WHERE id = ?", (msg_id,))
+                updated_msg = serialize_message(cursor.fetchone())
+            conn.close()
+
+        ws_manager.active_calls.pop(call_id, None)
+
+        end_pkt = {
+            "type": sig_type,
+            "lead_id": lead_id,
+            "data": {
+                "call_id": call_id,
+                "lead_id": lead_id,
+                "media_type": media_type,
+                "status": final_status,
+                "duration_seconds": duration_seconds,
+                "by_role": user["role"],
+                "by_name": user["name"],
+            },
+            "timestamp": now_iso(),
+        }
+        await ws_manager.send_to_lead_participants(lead_id, end_pkt)
+        await ws_manager.send_to_admin_feed(end_pkt)
+        await ws_manager.send_to_lead_user_feed(lead_id, end_pkt)
+        if updated_msg:
+            await ws_manager.broadcast_lead_event(lead_id, "message_updated", {"message": updated_msg})
+        await ws_manager.send_to_oversight(
+            lead_id,
+            {
+                "type": "call_event",
+                "lead_id": lead_id,
+                "data": end_pkt["data"],
+                "timestamp": now_iso(),
+            },
+        )
+        return
+
+    if sig_type in ("rtc_offer", "rtc_answer", "rtc_ice_candidate"):
+        relay_pkt = {
+            "type": sig_type,
+            "lead_id": lead_id,
+            "data": {
+                "call_id": call_id,
+                "sdp": payload.get("sdp"),
+                "candidate": payload.get("candidate"),
+                "media_type": media_type,
+                "from_role": user["role"],
+                "from_name": user["name"],
+            },
+        }
+        await ws_manager.send_to_lead_participants(lead_id, relay_pkt, target_role=target_role)
+
+
+@router.post("/api/leads/{lead_id}/calls/signal")
+async def rest_call_signal(
+    lead_id: int,
+    request: Request,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    require_user_or_admin(current_user)
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM planning_requests WHERE id = ?", (lead_id,))
+    lead_row = cursor.fetchone()
+    conn.close()
+    _check_lead_access(lead_row, current_user)
+
+    body = await request.json()
+    sig_type = body.get("type")
+    if sig_type not in ("call_invite", "call_accept", "call_reject", "call_cancel", "call_end"):
+        raise HTTPException(status_code=400, detail="Invalid call signal type")
+
+    await _handle_call_signal(lead_id, current_user, sig_type, body)
+    return {"success": True}
+
 
 @router.websocket("/ws/leads/{lead_id}")
 async def lead_websocket_endpoint(ws: WebSocket, lead_id: int, token: Optional[str] = Query(default=None)):
@@ -1754,15 +2029,43 @@ async def lead_websocket_endpoint(ws: WebSocket, lead_id: int, token: Optional[s
             raw = await ws.receive_text()
             try:
                 msg = json.loads(raw)
-                if msg.get("type") == "typing":
+                msg_type = msg.get("type")
+                if msg_type == "typing":
                     await ws_manager.broadcast_typing(
                         lead_id, user["role"], user["name"], bool(msg.get("is_typing"))
                     )
+                elif msg_type == "chat_message":
+                    await _handle_ws_chat_message(lead_id, user, msg)
+                elif msg_type in (
+                    "call_invite",
+                    "call_accept",
+                    "call_reject",
+                    "call_cancel",
+                    "call_end",
+                    "rtc_offer",
+                    "rtc_answer",
+                    "rtc_ice_candidate",
+                ):
+                    await _handle_call_signal(lead_id, user, msg_type, msg)
             except Exception:
                 pass
     except WebSocketDisconnect:
         ws_manager.disconnect_lead_participant(lead_id, ws)
         await ws_manager.broadcast_presence(lead_id)
+
+
+@router.websocket("/ws/user-feed")
+async def user_feed_websocket(ws: WebSocket, token: Optional[str] = Query(default=None)):
+    user = get_user_from_token(token)
+    if not user or user["role"] != "user":
+        await ws.close(code=4403)
+        return
+    await ws_manager.connect_user_feed(ws, user["id"], user["email"])
+    try:
+        while True:
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect_user_feed(ws)
 
 
 @router.websocket("/ws/admin-feed")

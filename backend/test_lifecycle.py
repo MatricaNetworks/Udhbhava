@@ -133,7 +133,7 @@ def test_full_lead_lifecycle_negotiation_stealth_and_invoice(client):
         assert pa["type"] == "presence"
         assert "super_admin" not in pa["data"]["online_roles"]
 
-        # Text message
+        # Text message via REST
         msg_res = client.post(
             f"/api/leads/{lead_id}/messages",
             headers=user_headers,
@@ -141,14 +141,90 @@ def test_full_lead_lifecycle_negotiation_stealth_and_invoice(client):
         )
         assert msg_res.status_code == 200
 
-        # Both Admin and Silent Super Admin receive the live message
+        # User, Admin, and Silent Super Admin receive the live message
+        ev_user = ws_user.receive_json()
         ev_admin = ws_admin.receive_json()
         ev_super = ws_super.receive_json()
         ev_over = ws_oversight.receive_json()
+        assert ev_user["type"] == "new_message"
         assert ev_admin["type"] == "new_message"
         assert ev_super["type"] == "new_message"
         assert ev_over["type"] == "new_message"
         assert ev_super["data"]["message"]["content"] == "Hello, please share initial quote"
+
+        # Text message sent DIRECTLY over live WebSocket
+        ws_admin.send_json({"type": "chat_message", "content": "Live WS reply from Operations Desk"})
+        ws_msg_user = ws_user.receive_json()
+        ws_msg_admin = ws_admin.receive_json()
+        ws_msg_super = ws_super.receive_json()
+        ws_msg_over = ws_oversight.receive_json()
+        assert ws_msg_user["type"] == "new_message"
+        assert ws_msg_user["data"]["message"]["content"] == "Live WS reply from Operations Desk"
+        assert ws_msg_admin["data"]["message"]["content"] == "Live WS reply from Operations Desk"
+        assert ws_msg_super["data"]["message"]["content"] == "Live WS reply from Operations Desk"
+        assert ws_msg_over["type"] == "new_message"
+
+        # Super Admin attempting to send chat or call invite over WS must be silently ignored
+        ws_super.send_json({"type": "chat_message", "content": "Invisible leak attempt"})
+        ws_super.send_json({"type": "call_invite", "call_id": "badcall", "media_type": "audio"})
+
+        # Inbuilt WebRTC Video Call Signaling over Live WebSocket
+        ws_user.send_json({"type": "call_invite", "call_id": "call_vid_01", "media_type": "video"})
+        # Room receives new_message (call card) + admin receives call_invite + oversight receives call_event
+        u_call_msg = ws_user.receive_json()
+        assert u_call_msg["type"] == "new_message"
+        assert u_call_msg["data"]["message"]["message_type"] == "inbuilt_call"
+
+        a_pkt1 = ws_admin.receive_json()
+        a_pkt2 = ws_admin.receive_json()
+        assert {a_pkt1["type"], a_pkt2["type"]} == {"new_message", "call_invite"}
+
+        s_pkt1 = ws_super.receive_json()
+        s_pkt2 = ws_super.receive_json()
+        assert {s_pkt1["type"], s_pkt2["type"]} == {"new_message", "call_event"}
+        _ = ws_oversight.receive_json()
+        _ = ws_oversight.receive_json()
+
+        # Admin accepts call -> WebRTC SDP offer/answer/ICE relay
+        ws_admin.send_json({"type": "call_accept", "call_id": "call_vid_01", "media_type": "video"})
+        u_acc = ws_user.receive_json()
+        u_upd = ws_user.receive_json()
+        assert {u_acc["type"], u_upd["type"]} == {"call_accept", "message_updated"}
+
+        a_acc = ws_admin.receive_json()
+        a_upd = ws_admin.receive_json()
+        assert {a_acc["type"], a_upd["type"]} == {"call_accept", "message_updated"}
+
+        _ = ws_super.receive_json()
+        _ = ws_super.receive_json()
+        _ = ws_oversight.receive_json()
+        _ = ws_oversight.receive_json()
+
+        ws_user.send_json({"type": "rtc_offer", "call_id": "call_vid_01", "sdp": {"type": "offer", "sdp": "fake-sdp"}})
+        offer_for_admin = ws_admin.receive_json()
+        assert offer_for_admin["type"] == "rtc_offer"
+        assert offer_for_admin["data"]["sdp"]["sdp"] == "fake-sdp"
+
+        ws_admin.send_json({"type": "rtc_answer", "call_id": "call_vid_01", "sdp": {"type": "answer", "sdp": "fake-ans"}})
+        ans_for_user = ws_user.receive_json()
+        assert ans_for_user["type"] == "rtc_answer"
+
+        ws_user.send_json({"type": "rtc_ice_candidate", "call_id": "call_vid_01", "candidate": {"candidate": "ice1"}})
+        ice_for_admin = ws_admin.receive_json()
+        assert ice_for_admin["type"] == "rtc_ice_candidate"
+
+        ws_user.send_json({"type": "call_end", "call_id": "call_vid_01", "media_type": "video"})
+        u_end1 = ws_user.receive_json()
+        u_end2 = ws_user.receive_json()
+        assert {u_end1["type"], u_end2["type"]} == {"call_end", "message_updated"}
+        a_end1 = ws_admin.receive_json()
+        a_end2 = ws_admin.receive_json()
+        assert {a_end1["type"], a_end2["type"]} == {"call_end", "message_updated"}
+        s_end1 = ws_super.receive_json()
+        s_end2 = ws_super.receive_json()
+        assert {s_end1["type"], s_end2["type"]} == {"message_updated", "call_event"}
+        _ = ws_oversight.receive_json()
+        _ = ws_oversight.receive_json()
 
     # Verify Super Admin cannot post messages, recordings, or add-ons via REST
     assert (
@@ -160,7 +236,7 @@ def test_full_lead_lifecycle_negotiation_stealth_and_invoice(client):
         == 403
     )
 
-    # 5. Chat Box Special Features: Callback, Call Log, Google Meet, Audio Recording
+    # 5. Chat Box Special Features: Callback Request & Audio Recording
     cb_res = client.post(
         f"/api/leads/{lead_id}/messages",
         headers=user_headers,
@@ -181,25 +257,6 @@ def test_full_lead_lifecycle_negotiation_stealth_and_invoice(client):
         ).status_code
         == 200
     )
-
-    call_res = client.post(
-        f"/api/leads/{lead_id}/messages",
-        headers=user_headers,
-        json={"message_type": "call_log", "content": ""},
-    )
-    assert call_res.status_code == 200
-    assert call_res.json()["message"]["metadata"]["calling_number_configured"] is False
-
-    meet_res = client.post(
-        f"/api/leads/{lead_id}/messages",
-        headers=admin_headers,
-        json={
-            "message_type": "google_meet",
-            "content": "Design Walkthrough",
-            "metadata": {"meet_url": "https://meet.google.com/abc-defg-hij", "scheduled_time": "Tomorrow 11 AM"},
-        },
-    )
-    assert meet_res.status_code == 200
 
     fake_audio = base64.b64encode(b"RIFF\x00\x00\x00\x00WAVEfmt ").decode("ascii")
     rec_res = client.post(

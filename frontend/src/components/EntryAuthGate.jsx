@@ -180,7 +180,7 @@ export default function EntryAuthGate({
                 {
                   icon: <MessageSquare className="w-4 h-4 text-[#D94204]" />,
                   title: 'Live Negotiation Room',
-                  desc: 'Real-time WebSocket chat, voice notes, callbacks & Google Meet.',
+                  desc: 'Real-time WebSocket chat, inbuilt audio & video calls, audio recordings & callbacks.',
                 },
                 {
                   icon: <Sparkles className="w-4 h-4 text-[#C78A2B]" />,

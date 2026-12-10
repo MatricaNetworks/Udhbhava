@@ -88,7 +88,7 @@ export default function Footer({ onSelectEventType }) {
 
                 <div className="space-y-1.5">
                   <p className="text-xs text-[#D4C4B4] leading-relaxed">
-                    Request quotes, send voice notes, schedule Google Meet, or request a callback directly inside your Udhbhava Event Workspace.
+                    Request quotes, start inbuilt audio/video calls, record audio notes, or request a callback directly inside your Udhbhava Event Workspace.
                   </p>
                   <span className="block text-[11px] font-semibold text-[#FA5A0F]">
                     Verified Quotes &amp; OTP Invoices Inside Platform

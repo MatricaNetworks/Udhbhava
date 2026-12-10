@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LogOut,
   Search,
@@ -16,6 +16,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import LeadWorkspace from './LeadWorkspace';
+import IncomingCallToast from './IncomingCallToast';
+import { startRingtone, stopRingtone } from '../utils/callAudio';
 import { apiFetch, buildWsUrl, formatINR, getStoredToken, STAGE_LABELS } from '../utils/api';
 
 export default function AdminPortal({ currentUser, onLogout }) {
@@ -24,24 +26,18 @@ export default function AdminPortal({ currentUser, onLogout }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [stageFilter, setStageFilter] = useState('ALL');
   const [selectedLeadId, setSelectedLeadId] = useState(null);
+  const selectedLeadIdRef = useRef(null);
+  selectedLeadIdRef.current = selectedLeadId;
 
-  const [callingNumber, setCallingNumber] = useState('');
-  const [savingCallNum, setSavingCallNum] = useState(false);
-  const [callSavedMsg, setCallSavedMsg] = useState('');
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [acceptedCallPayload, setAcceptedCallPayload] = useState(null);
 
-  const fetchLeadsAndSettings = async () => {
+  const fetchLeads = async () => {
     setLoading(true);
     try {
-      const [leadsRes, cfgRes] = await Promise.all([
-        apiFetch('/api/leads'),
-        apiFetch('/api/config/calling-line'),
-      ]);
+      const leadsRes = await apiFetch('/api/leads');
       if (leadsRes.ok) {
         setLeads(await leadsRes.json());
-      }
-      if (cfgRes.ok) {
-        const cfg = await cfgRes.json();
-        setCallingNumber(cfg.calling_number || '');
       }
     } finally {
       setLoading(false);
@@ -49,49 +45,87 @@ export default function AdminPortal({ currentUser, onLogout }) {
   };
 
   useEffect(() => {
-    fetchLeadsAndSettings();
+    fetchLeads();
+    let unmounted = false;
+    let ws = null;
+    let reconnectTimer = null;
 
-    const ws = new WebSocket(buildWsUrl('/ws/admin-feed'));
-    ws.onmessage = (ev) => {
-      try {
-        const pkt = JSON.parse(ev.data);
-        if (pkt?.data?.lead) {
-          const updated = pkt.data.lead;
-          setLeads((prev) => {
-            const idx = prev.findIndex((l) => l.id === updated.id);
-            if (idx >= 0) {
-              const copy = [...prev];
-              copy[idx] = { ...copy[idx], ...updated };
-              return copy;
+    const connectFeed = () => {
+      if (unmounted) return;
+      ws = new WebSocket(buildWsUrl('/ws/admin-feed'));
+      ws.onmessage = (ev) => {
+        try {
+          const pkt = JSON.parse(ev.data);
+          if (pkt.type === 'call_invite' && pkt.data?.caller_role !== 'admin') {
+            if (selectedLeadIdRef.current !== pkt.data.lead_id) {
+              setIncomingCall(pkt.data);
+              startRingtone();
             }
-            return [updated, ...prev];
-          });
-        } else {
-          fetchLeadsAndSettings();
+            return;
+          }
+          if (
+            ['call_dismiss', 'call_cancel', 'call_reject', 'call_end'].includes(pkt.type) &&
+            pkt.data?.call_id
+          ) {
+            setIncomingCall((cur) => {
+              if (cur && cur.call_id === pkt.data.call_id) {
+                stopRingtone();
+                return null;
+              }
+              return cur;
+            });
+            return;
+          }
+          if (pkt?.data?.lead) {
+            const updated = pkt.data.lead;
+            setLeads((prev) => {
+              const idx = prev.findIndex((l) => l.id === updated.id);
+              if (idx >= 0) {
+                const copy = [...prev];
+                copy[idx] = { ...copy[idx], ...updated };
+                return copy;
+              }
+              return [updated, ...prev];
+            });
+          } else {
+            fetchLeads();
+          }
+        } catch {
+          // Ignore
         }
-      } catch {
-        // Ignore
-      }
+      };
+      ws.onclose = () => {
+        if (!unmounted) reconnectTimer = setTimeout(connectFeed, 2500);
+      };
     };
-    return () => ws.close();
+
+    connectFeed();
+    return () => {
+      unmounted = true;
+      stopRingtone();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
   }, []);
 
-  const handleSaveCallingLine = async (e) => {
-    e.preventDefault();
-    setSavingCallNum(true);
-    setCallSavedMsg('');
-    try {
-      const res = await apiFetch('/api/config/calling-line', {
-        method: 'PUT',
-        body: JSON.stringify({ calling_number: callingNumber }),
-      });
-      if (res.ok) {
-        setCallSavedMsg('Official calling line updated.');
-        setTimeout(() => setCallSavedMsg(''), 3500);
-      }
-    } finally {
-      setSavingCallNum(false);
-    }
+  const handleAcceptGlobalCall = (callData) => {
+    stopRingtone();
+    setIncomingCall(null);
+    setAcceptedCallPayload({ ...callData, autoAccept: true });
+    setSelectedLeadId(callData.lead_id);
+  };
+
+  const handleDeclineGlobalCall = async (callData) => {
+    stopRingtone();
+    setIncomingCall(null);
+    await apiFetch(`/api/leads/${callData.lead_id}/calls/signal`, {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'call_reject',
+        call_id: callData.call_id,
+        media_type: callData.media_type,
+      }),
+    }).catch(() => {});
   };
 
   const filteredLeads = leads.filter((l) => {
@@ -137,7 +171,7 @@ export default function AdminPortal({ currentUser, onLogout }) {
             </div>
             <button
               type="button"
-              onClick={fetchLeadsAndSettings}
+              onClick={fetchLeads}
               className="p-2 rounded-[8px] border border-[#E2D5C5] dark:border-[#3A2C23] hover:bg-[#F3EBE0] dark:hover:bg-[#221914]"
               title="Refresh leads"
             >
@@ -175,42 +209,6 @@ export default function AdminPortal({ currentUser, onLogout }) {
             <div className="text-2xl font-bold font-display mt-1">{formatINR(totalInvoicedValue)}</div>
           </div>
         </div>
-
-        {/* Official Desk Calling Line Configurator (Zero WhatsApp) */}
-        <form
-          onSubmit={handleSaveCallingLine}
-          className="p-4 rounded-[14px] bg-[#FFFDF9] dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5 text-xs">
-            <div className="w-8 h-8 rounded-[8px] bg-[#D94204]/10 text-[#D94204] flex items-center justify-center shrink-0">
-              <Phone className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold block">Chat Box Official Calling Line</span>
-              <span className="text-[11px] text-[#877568]">
-                Set or update the official voice calling line used by the Call button inside live lead chats.
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={callingNumber}
-              onChange={(e) => setCallingNumber(e.target.value)}
-              placeholder="e.g. +91 80 XXXX XXXX (Pending)"
-              className="h-9 px-3 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] text-xs w-56"
-            />
-            <button
-              type="submit"
-              disabled={savingCallNum}
-              className="h-9 px-4 rounded-[8px] bg-[#1C1410] dark:bg-[#D94204] text-white text-xs font-semibold shrink-0"
-            >
-              {savingCallNum ? 'Saving...' : 'Update Line'}
-            </button>
-            {callSavedMsg && <span className="text-[11px] text-[#22C55E] font-semibold">{callSavedMsg}</span>}
-          </div>
-        </form>
 
         {/* Search & Stage Filter */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -360,16 +358,23 @@ export default function AdminPortal({ currentUser, onLogout }) {
           leadId={selectedLeadId}
           mode="admin"
           currentUser={currentUser}
-          callingNumberOverride={callingNumber}
+          initialIncomingCall={acceptedCallPayload}
           onClose={() => {
             setSelectedLeadId(null);
-            fetchLeadsAndSettings();
+            setAcceptedCallPayload(null);
+            fetchLeads();
           }}
           onLeadUpdated={(updated) => {
             setLeads((prev) => prev.map((l) => (l.id === updated.id ? { ...l, ...updated } : l)));
           }}
         />
       )}
+
+      <IncomingCallToast
+        incomingCall={incomingCall}
+        onAccept={handleAcceptGlobalCall}
+        onDecline={handleDeclineGlobalCall}
+      />
     </div>
   );
 }

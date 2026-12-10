@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import EventTypeSelector from './components/EventTypeSelector';
@@ -28,10 +28,13 @@ import StaffLoginScreen from './components/StaffLoginScreen';
 import AdminPortal from './components/AdminPortal';
 import SuperAdminPortal from './components/SuperAdminPortal';
 import LeadWorkspace from './components/LeadWorkspace';
+import IncomingCallToast from './components/IncomingCallToast';
+import { startRingtone, stopRingtone } from './utils/callAudio';
 
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import {
   apiFetch,
+  buildWsUrl,
   clearAuthSession,
   getStoredToken,
   getStoredUser,
@@ -77,6 +80,10 @@ export default function App() {
 
   const [manageEventsOpen, setManageEventsOpen] = useState(false);
   const [activeWorkspaceLeadId, setActiveWorkspaceLeadId] = useState(null);
+  const activeWorkspaceLeadIdRef = useRef(null);
+  activeWorkspaceLeadIdRef.current = activeWorkspaceLeadId;
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [acceptedCallPayload, setAcceptedCallPayload] = useState(null);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -203,6 +210,83 @@ export default function App() {
   useEffect(() => {
     fetchCatalogAndLeads();
   }, [currentUser?.id, currentUser?.role]);
+
+  // Global user WebSocket for live incoming Audio/Video calls & quote/message updates
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'user' || !getStoredToken()) return;
+    let unmounted = false;
+    let ws = null;
+    let reconnectTimer = null;
+
+    const connectUserFeed = () => {
+      if (unmounted) return;
+      ws = new WebSocket(buildWsUrl('/ws/user-feed'));
+      ws.onmessage = (ev) => {
+        try {
+          const pkt = JSON.parse(ev.data);
+          if (pkt.type === 'call_invite' && pkt.data?.caller_role !== 'user') {
+            if (activeWorkspaceLeadIdRef.current !== pkt.data.lead_id) {
+              setIncomingCall(pkt.data);
+              startRingtone();
+            }
+            return;
+          }
+          if (
+            ['call_dismiss', 'call_cancel', 'call_reject', 'call_end'].includes(pkt.type) &&
+            pkt.data?.call_id
+          ) {
+            setIncomingCall((cur) => {
+              if (cur && cur.call_id === pkt.data.call_id) {
+                stopRingtone();
+                return null;
+              }
+              return cur;
+            });
+            return;
+          }
+          if (pkt?.data?.lead) {
+            const updated = pkt.data.lead;
+            setPlanningRequests((prev) =>
+              prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
+            );
+          }
+        } catch {
+          // Ignore
+        }
+      };
+      ws.onclose = () => {
+        if (!unmounted) reconnectTimer = setTimeout(connectUserFeed, 2500);
+      };
+    };
+
+    connectUserFeed();
+    return () => {
+      unmounted = true;
+      stopRingtone();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [currentUser?.id, currentUser?.role]);
+
+  const handleAcceptGlobalCall = (callData) => {
+    stopRingtone();
+    setIncomingCall(null);
+    setAcceptedCallPayload({ ...callData, autoAccept: true });
+    setActiveWorkspaceLeadId(callData.lead_id);
+  };
+
+  const handleDeclineGlobalCall = async (callData) => {
+    stopRingtone();
+    setIncomingCall(null);
+    await apiFetch(`/api/leads/${callData.lead_id}/calls/signal`, {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'call_reject',
+        call_id: callData.call_id,
+        media_type: callData.media_type,
+      }),
+    }).catch(() => {});
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -488,8 +572,10 @@ export default function App() {
           leadId={activeWorkspaceLeadId}
           mode="user"
           currentUser={currentUser}
+          initialIncomingCall={acceptedCallPayload}
           onClose={() => {
             setActiveWorkspaceLeadId(null);
+            setAcceptedCallPayload(null);
             fetchCatalogAndLeads();
           }}
           onLeadUpdated={(updated) => {
@@ -499,6 +585,12 @@ export default function App() {
           }}
         />
       )}
+
+      <IncomingCallToast
+        incomingCall={incomingCall}
+        onAccept={handleAcceptGlobalCall}
+        onDecline={handleDeclineGlobalCall}
+      />
 
       <VenueDetailModal
         venue={selectedVenue}

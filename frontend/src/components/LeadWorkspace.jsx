@@ -3,16 +3,10 @@ import {
   X,
   Send,
   Mic,
-  Square,
-  PhoneCall,
   PhoneForwarded,
   Video,
   Plus,
-  Check,
   CheckCircle2,
-  XCircle,
-  Sparkles,
-  FileText,
   Download,
   MapPin,
   Calendar,
@@ -20,20 +14,25 @@ import {
   Users,
   ShieldCheck,
   Trash2,
-  TrendingUp,
-  TrendingDown,
-  Tag,
   KeyRound,
   RefreshCw,
   Paperclip,
   Wifi,
   WifiOff,
-  ExternalLink,
   AlertCircle,
+  Phone,
 } from 'lucide-react';
 import EventLocationMapPicker from './EventLocationMapPicker';
+import InbuiltCallPanel from './InbuiltCallPanel';
+import { startRingtone, stopRingtone } from '../utils/callAudio';
 import { apiFetch, buildWsUrl, formatINR, getStoredToken, STAGE_LABELS } from '../utils/api';
-import { OFFICE_CONTACT } from '../utils/contact';
+
+const ICE_SERVERS = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ],
+};
 
 const LIFECYCLE_STEPS = [
   { key: 'NEW_LEAD', label: 'Lead Brief' },
@@ -50,7 +49,7 @@ export default function LeadWorkspace({
   currentUser,
   onClose,
   onLeadUpdated,
-  callingNumberOverride = '',
+  initialIncomingCall = null,
 }) {
   const isReadOnly = mode === 'super_admin';
   const isAdmin = mode === 'admin';
@@ -69,14 +68,26 @@ export default function LeadWorkspace({
 
   // Live WS states
   const [wsConnected, setWsConnected] = useState(false);
+  const [peerOnline, setPeerOnline] = useState(false);
   const [typingInfo, setTypingInfo] = useState(null);
   const wsRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  // Calling line config
-  const [callingNumber, setCallingNumber] = useState(
-    callingNumberOverride || OFFICE_CONTACT.callingLine.number || ''
-  );
+  // Inbuilt WebRTC Audio / Video Call state
+  const [callState, setCallState] = useState(null); // null | { status: 'calling'|'incoming'|'connected', callId, mediaType, callerName, callerRole }
+  const callStateRef = useRef(null);
+  callStateRef.current = callState;
+  const [localStream, setLocalStream] = useState(null);
+  const localStreamRef = useRef(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+  const remoteStreamRef = useRef(null);
+  const [micMuted, setMicMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
+  const pcRef = useRef(null);
+  const pendingIceRef = useRef([]);
+  const autoAcceptedCallIdRef = useRef(null);
+  const callAudioMixRef = useRef({ ctx: null, recorder: null, chunks: [], startedAt: 0 });
+
   const [callNotice, setCallNotice] = useState('');
 
   // Chat composer
@@ -84,14 +95,9 @@ export default function LeadWorkspace({
   const [sendingMsg, setSendingMsg] = useState(false);
 
   // Special chat action panels
-  const [activeTool, setActiveTool] = useState(null); // null | 'callback' | 'meet'
+  const [activeTool, setActiveTool] = useState(null); // null | 'callback'
   const [callbackTime, setCallbackTime] = useState('');
   const [callbackNote, setCallbackNote] = useState('');
-  const [meetTopic, setMeetTopic] = useState('Event Production & Quotation Discussion');
-  const [meetTime, setMeetTime] = useState('');
-  const [meetUrl, setMeetUrl] = useState('');
-  const [editingMeetMsgId, setEditingMeetMsgId] = useState(null);
-  const [editingMeetUrl, setEditingMeetUrl] = useState('');
 
   // Audio recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -140,10 +146,7 @@ export default function LeadWorkspace({
     setLoading(true);
     setError('');
     try {
-      const [wsRes, cfgRes] = await Promise.all([
-        apiFetch(`/api/leads/${leadId}`),
-        apiFetch('/api/config/calling-line'),
-      ]);
+      const wsRes = await apiFetch(`/api/leads/${leadId}`);
       if (!wsRes.ok) {
         const errData = await wsRes.json().catch(() => ({}));
         setError(errData.detail || 'Could not load lead workspace.');
@@ -155,11 +158,6 @@ export default function LeadWorkspace({
       setAddons(data.addons || []);
       setQuotes(data.quotes || []);
       setInvoice(data.invoice || null);
-
-      if (cfgRes.ok) {
-        const cfg = await cfgRes.json();
-        setCallingNumber(cfg.calling_number || OFFICE_CONTACT.callingLine.number || '');
-      }
 
       // Pre-populate quote builder from latest quote or requested services
       if (data.quotes && data.quotes.length > 0) {
@@ -205,68 +203,470 @@ export default function LeadWorkspace({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  // Live WebSocket connection
-  useEffect(() => {
-    if (!leadId) return;
-    const ws = new WebSocket(buildWsUrl(`/ws/leads/${leadId}`));
-    wsRef.current = ws;
+  // ==================== WEBRTC INBUILT AUDIO & VIDEO CALLING ====================
 
-    ws.onopen = () => setWsConnected(true);
-    ws.onclose = () => setWsConnected(false);
-    ws.onerror = () => setWsConnected(false);
+  const stopCallAudioRecording = (uploadClip = false) => {
+    const mix = callAudioMixRef.current;
+    if (!mix.recorder) return;
+    try {
+      mix.recorder._shouldUpload = uploadClip;
+      if (mix.recorder.state !== 'inactive') {
+        mix.recorder.stop();
+      }
+    } catch {
+      // Ignore stop error
+    }
+  };
 
-    ws.onmessage = (event) => {
+  const tryStartCallAudioRecording = (locStream, remStream) => {
+    try {
+      if (callAudioMixRef.current.recorder) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const locAudio = locStream?.getAudioTracks() || [];
+      const remAudio = remStream?.getAudioTracks() || [];
+      if (locAudio.length === 0 && remAudio.length === 0) return;
+
+      const ctx = new AudioContextClass();
+      const dest = ctx.createMediaStreamDestination();
+      if (locAudio.length > 0) {
+        ctx.createMediaStreamSource(new MediaStream(locAudio)).connect(dest);
+      }
+      if (remAudio.length > 0) {
+        ctx.createMediaStreamSource(new MediaStream(remAudio)).connect(dest);
+      }
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const recorder = mimeType
+        ? new MediaRecorder(dest.stream, { mimeType })
+        : new MediaRecorder(dest.stream);
+      const chunks = [];
+      const startedAt = Date.now();
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const shouldUpload = recorder._shouldUpload;
+        const durSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        if (shouldUpload && chunks.length > 0) {
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          uploadAudioBlob(blob, durSec);
+        }
+        ctx.close().catch(() => {});
+        callAudioMixRef.current = { ctx: null, recorder: null, chunks: [], startedAt: 0 };
+      };
+      recorder.start();
+      callAudioMixRef.current = { ctx, recorder, chunks, startedAt };
+    } catch {
+      // Non-fatal if browser blocks AudioContext mixing
+    }
+  };
+
+  const cleanupCall = (uploadCallRecording = false) => {
+    stopRingtone();
+    stopCallAudioRecording(uploadCallRecording);
+    if (pcRef.current) {
       try {
-        const pkt = JSON.parse(event.data);
-        const { type, data } = pkt;
-        if (type === 'typing') {
-          setTypingInfo(data?.is_typing ? `${data.sender_name} is typing...` : null);
-          return;
-        }
-        if (data?.message) {
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === data.message.id)) return prev;
-            return [...prev, data.message];
-          });
-        }
-        if (type === 'message_updated' && data?.message) {
-          setMessages((prev) => prev.map((m) => (m.id === data.message.id ? data.message : m)));
-        }
-        if (data?.addon) {
-          setAddons((prev) => {
-            const exists = prev.some((a) => a.id === data.addon.id);
-            return exists ? prev.map((a) => (a.id === data.addon.id ? data.addon : a)) : [...prev, data.addon];
-          });
-        }
-        if (data?.quote) {
-          setQuotes((prev) => {
-            const exists = prev.some((q) => q.id === data.quote.id);
-            return exists ? prev.map((q) => (q.id === data.quote.id ? data.quote : q)) : [...prev, data.quote];
-          });
-        }
-        if (data?.invoice) {
-          setInvoice(data.invoice);
-          setRightTab('invoice');
-        }
-        if (data?.lead) {
-          setLead(data.lead);
-          if (
-            data.lead.lifecycle_stage === 'FINAL_AGREED' ||
-            data.lead.lifecycle_stage === 'OTP_SENT' ||
-            data.lead.lifecycle_stage === 'INVOICE_GENERATED'
-          ) {
-            setRightTab('invoice');
-          }
-          if (onLeadUpdated) onLeadUpdated(data.lead);
-        }
+        pcRef.current.onicecandidate = null;
+        pcRef.current.ontrack = null;
+        pcRef.current.close();
       } catch {
-        // Ignore malformed packets
+        // Ignore
+      }
+      pcRef.current = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    pendingIceRef.current = [];
+    setLocalStream(null);
+    setRemoteStream(null);
+    setMicMuted(false);
+    setCamOff(false);
+    setCallState(null);
+  };
+
+  const acquireMediaStream = async (mediaType) => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return null;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: mediaType === 'video',
+      });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      return stream;
+    } catch {
+      if (mediaType === 'video') {
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          localStreamRef.current = audioOnly;
+          setLocalStream(audioOnly);
+          setCallNotice('Camera unavailable — continuing call with microphone audio.');
+          return audioOnly;
+        } catch {
+          // Fall through to null
+        }
+      }
+      setCallNotice('Microphone/Camera permission unavailable — call signaling remains active.');
+      return null;
+    }
+  };
+
+  const createPeerConnection = (callId, mediaType, stream) => {
+    if (pcRef.current) {
+      pcRef.current.close();
+    }
+    const pc = new RTCPeerConnection(ICE_SERVERS);
+    const remStream = new MediaStream();
+    remoteStreamRef.current = remStream;
+    setRemoteStream(remStream);
+
+    if (stream) {
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    } else {
+      // Ensure SDP still negotiates recvonly when local device has no mic/cam
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (mediaType === 'video') {
+        pc.addTransceiver('video', { direction: 'recvonly' });
+      }
+    }
+
+    pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) {
+        event.streams[0].getTracks().forEach((t) => {
+          if (!remStream.getTracks().some((existing) => existing.id === t.id)) {
+            remStream.addTrack(t);
+          }
+        });
+      } else if (event.track) {
+        remStream.addTrack(event.track);
+      }
+      setRemoteStream(new MediaStream(remStream.getTracks()));
+      tryStartCallAudioRecording(localStreamRef.current, remStream);
+    };
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'rtc_ice_candidate',
+            call_id: callId,
+            candidate: event.candidate,
+          })
+        );
       }
     };
 
+    pcRef.current = pc;
+    return pc;
+  };
+
+  const flushPendingIce = async (pc) => {
+    while (pendingIceRef.current.length > 0) {
+      const cand = pendingIceRef.current.shift();
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch {
+        // Ignore stale ICE
+      }
+    }
+  };
+
+  const sendCallSignal = (payload) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(payload));
+    } else {
+      apiFetch(`/api/leads/${leadId}/calls/signal`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+  };
+
+  const startInbuiltCall = async (mediaType) => {
+    if (isReadOnly || callStateRef.current) return;
+    if (wsRef.current?.readyState !== WebSocket.OPEN) {
+      setCallNotice('WebSocket is reconnecting — please retry in a moment.');
+      return;
+    }
+    const callId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await acquireMediaStream(mediaType);
+    setCallState({
+      status: 'calling',
+      callId,
+      mediaType,
+      callerName: currentUser?.name || (isAdmin ? 'Operations Desk' : 'Host'),
+      callerRole: mode,
+    });
+    sendCallSignal({ type: 'call_invite', call_id: callId, media_type: mediaType });
+  };
+
+  const acceptIncomingCall = async (incomingOverride = null) => {
+    const active = incomingOverride || callStateRef.current;
+    if (!active || isReadOnly) return;
+    stopRingtone();
+    const stream = await acquireMediaStream(active.mediaType || active.media_type || 'audio');
+    const mediaType = active.mediaType || active.media_type || 'audio';
+    const callId = active.callId || active.call_id;
+    createPeerConnection(callId, mediaType, stream);
+    setCallState({
+      status: 'connected',
+      callId,
+      mediaType,
+      callerName: active.callerName || active.caller_name,
+      callerRole: active.callerRole || active.caller_role,
+    });
+    sendCallSignal({ type: 'call_accept', call_id: callId, media_type: mediaType });
+  };
+
+  const rejectIncomingCall = () => {
+    const active = callStateRef.current;
+    if (!active) return;
+    sendCallSignal({ type: 'call_reject', call_id: active.callId, media_type: active.mediaType });
+    cleanupCall(false);
+  };
+
+  const cancelOutgoingCall = () => {
+    const active = callStateRef.current;
+    if (!active) return;
+    sendCallSignal({ type: 'call_cancel', call_id: active.callId, media_type: active.mediaType });
+    cleanupCall(false);
+  };
+
+  const endActiveCall = () => {
+    const active = callStateRef.current;
+    if (!active) return;
+    sendCallSignal({ type: 'call_end', call_id: active.callId, media_type: active.mediaType });
+    cleanupCall(true);
+  };
+
+  const toggleMic = () => {
+    if (!localStreamRef.current) return;
+    const next = !micMuted;
+    localStreamRef.current.getAudioTracks().forEach((t) => {
+      t.enabled = !next;
+    });
+    setMicMuted(next);
+  };
+
+  const toggleCam = () => {
+    if (!localStreamRef.current) return;
+    const next = !camOff;
+    localStreamRef.current.getVideoTracks().forEach((t) => {
+      t.enabled = !next;
+    });
+    setCamOff(next);
+  };
+
+  // Live WebSocket connection (with auto-reconnect + call signaling)
+  useEffect(() => {
+    if (!leadId) return;
+    let unmounted = false;
+    let reconnectTimer = null;
+
+    const connectWs = () => {
+      if (unmounted) return;
+      const ws = new WebSocket(buildWsUrl(`/ws/leads/${leadId}`));
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (unmounted) return;
+        setWsConnected(true);
+        if (
+          initialIncomingCall &&
+          initialIncomingCall.autoAccept &&
+          autoAcceptedCallIdRef.current !== initialIncomingCall.call_id
+        ) {
+          autoAcceptedCallIdRef.current = initialIncomingCall.call_id;
+          acceptIncomingCall({
+            callId: initialIncomingCall.call_id,
+            mediaType: initialIncomingCall.media_type,
+            callerName: initialIncomingCall.caller_name,
+            callerRole: initialIncomingCall.caller_role,
+          });
+        }
+      };
+
+      ws.onclose = () => {
+        if (unmounted) return;
+        setWsConnected(false);
+        setPeerOnline(false);
+        reconnectTimer = setTimeout(connectWs, 2000);
+      };
+
+      ws.onerror = () => {
+        if (!unmounted) setWsConnected(false);
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          const pkt = JSON.parse(event.data);
+          const { type, data } = pkt;
+
+          if (type === 'presence') {
+            const roles = data?.online_roles || [];
+            const otherRole = isAdmin ? 'user' : 'admin';
+            setPeerOnline(roles.includes(otherRole));
+            return;
+          }
+
+          if (type === 'typing') {
+            setTypingInfo(data?.is_typing ? `${data.sender_name} is typing...` : null);
+            return;
+          }
+
+          // Call signaling packets (ignored for silent super_admin monitor)
+          if (!isReadOnly) {
+            if (type === 'call_invite' && data?.caller_role !== mode) {
+              if (!callStateRef.current) {
+                setCallState({
+                  status: 'incoming',
+                  callId: data.call_id,
+                  mediaType: data.media_type || 'audio',
+                  callerName: data.caller_name,
+                  callerRole: data.caller_role,
+                });
+                startRingtone();
+              }
+              return;
+            }
+
+            if (type === 'call_accept') {
+              const cur = callStateRef.current;
+              if (cur && cur.callId === data?.call_id && cur.status === 'calling') {
+                setCallState({ ...cur, status: 'connected' });
+                const pc = createPeerConnection(cur.callId, cur.mediaType, localStreamRef.current);
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                sendCallSignal({
+                  type: 'rtc_offer',
+                  call_id: cur.callId,
+                  media_type: cur.mediaType,
+                  sdp: offer,
+                });
+              }
+              return;
+            }
+
+            if (type === 'rtc_offer' && data?.sdp) {
+              const cur = callStateRef.current;
+              const callId = data.call_id || cur?.callId;
+              const mediaType = data.media_type || cur?.mediaType || 'audio';
+              const pc = pcRef.current || createPeerConnection(callId, mediaType, localStreamRef.current);
+              await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              await flushPendingIce(pc);
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              sendCallSignal({
+                type: 'rtc_answer',
+                call_id: callId,
+                media_type: mediaType,
+                sdp: answer,
+              });
+              return;
+            }
+
+            if (type === 'rtc_answer' && data?.sdp && pcRef.current) {
+              await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              await flushPendingIce(pcRef.current);
+              return;
+            }
+
+            if (type === 'rtc_ice_candidate' && data?.candidate) {
+              if (pcRef.current && pcRef.current.remoteDescription) {
+                try {
+                  await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
+                } catch {
+                  // Ignore invalid candidate
+                }
+              } else {
+                pendingIceRef.current.push(data.candidate);
+              }
+              return;
+            }
+
+            if (type === 'call_reject' || type === 'call_cancel' || type === 'call_end') {
+              const cur = callStateRef.current;
+              if (cur && cur.callId === data?.call_id) {
+                if (type === 'call_reject') {
+                  setCallNotice('Call was declined.');
+                } else if (type === 'call_end' && cur.status === 'connected') {
+                  setCallNotice('Call ended.');
+                }
+                cleanupCall(type === 'call_end' && cur.status === 'connected');
+              }
+              return;
+            }
+          }
+
+          if (data?.message) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === data.message.id)) return prev;
+              return [...prev, data.message];
+            });
+          }
+          if (type === 'message_updated' && data?.message) {
+            setMessages((prev) => prev.map((m) => (m.id === data.message.id ? data.message : m)));
+          }
+          if (data?.addon) {
+            setAddons((prev) => {
+              const exists = prev.some((a) => a.id === data.addon.id);
+              return exists
+                ? prev.map((a) => (a.id === data.addon.id ? data.addon : a))
+                : [...prev, data.addon];
+            });
+          }
+          if (data?.quote) {
+            setQuotes((prev) => {
+              const exists = prev.some((q) => q.id === data.quote.id);
+              return exists
+                ? prev.map((q) => (q.id === data.quote.id ? data.quote : q))
+                : [...prev, data.quote];
+            });
+          }
+          if (data?.invoice) {
+            setInvoice(data.invoice);
+            setRightTab('invoice');
+          }
+          if (data?.lead) {
+            setLead(data.lead);
+            if (
+              data.lead.lifecycle_stage === 'FINAL_AGREED' ||
+              data.lead.lifecycle_stage === 'OTP_SENT' ||
+              data.lead.lifecycle_stage === 'INVOICE_GENERATED'
+            ) {
+              setRightTab('invoice');
+            }
+            if (onLeadUpdated) onLeadUpdated(data.lead);
+          }
+        } catch {
+          // Ignore malformed packets
+        }
+      };
+    };
+
+    connectWs();
+
     return () => {
-      ws.close();
-      wsRef.current = null;
+      unmounted = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (callStateRef.current) {
+        const cur = callStateRef.current;
+        const endSig = cur.status === 'calling' ? 'call_cancel' : 'call_end';
+        apiFetch(`/api/leads/${leadId}/calls/signal`, {
+          method: 'POST',
+          body: JSON.stringify({ type: endSig, call_id: cur.callId, media_type: cur.mediaType }),
+        }).catch(() => {});
+        cleanupCall(false);
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
     };
   }, [leadId]);
 
@@ -278,12 +678,27 @@ export default function LeadWorkspace({
   const handleSendText = async (e) => {
     e?.preventDefault();
     if (isReadOnly || !textInput.trim()) return;
-    setSendingMsg(true);
+    const text = textInput.trim();
     sendTyping(false);
+
+    // Send directly over live WebSocket when connected; fallback to REST if offline
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'chat_message',
+          content: text,
+          client_msg_id: `c_${Date.now()}`,
+        })
+      );
+      setTextInput('');
+      return;
+    }
+
+    setSendingMsg(true);
     try {
       const res = await apiFetch(`/api/leads/${leadId}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ message_type: 'text', content: textInput.trim() }),
+        body: JSON.stringify({ message_type: 'text', content: text }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -337,76 +752,6 @@ export default function LeadWorkspace({
     if (res.ok) {
       const data = await res.json();
       setMessages((prev) => prev.map((m) => (m.id === msgId ? data.message : m)));
-    }
-  };
-
-  const handleCallClick = async () => {
-    if (isReadOnly) return;
-    const configured = Boolean(callingNumber && callingNumber.trim());
-    if (configured) {
-      window.location.href = `tel:${callingNumber.trim()}`;
-      setCallNotice(`Calling official desk line: ${callingNumber.trim()}`);
-    } else {
-      setCallNotice(
-        'Official calling number will be updated shortly. Your call intent has been logged — please use Request a Callback or Google Meet.'
-      );
-    }
-    setTimeout(() => setCallNotice(''), 6000);
-
-    await apiFetch(`/api/leads/${leadId}/messages`, {
-      method: 'POST',
-      body: JSON.stringify({
-        message_type: 'call_log',
-        content: configured
-          ? 'Initiated voice call via Official Desk Calling Line'
-          : 'Requested voice call (Calling line number pending update)',
-        metadata: { calling_number_configured: configured },
-      }),
-    });
-  };
-
-  const handleSendGoogleMeet = async (e) => {
-    e.preventDefault();
-    if (isReadOnly) return;
-    setSendingMsg(true);
-    try {
-      const res = await apiFetch(`/api/leads/${leadId}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({
-          message_type: 'google_meet',
-          content: meetTopic.trim() || 'Google Meet Consultation Session',
-          metadata: {
-            scheduled_time: meetTime.trim() || 'Immediate / Flexible',
-            meet_url: meetUrl.trim(),
-            meet_status: meetUrl.trim() ? 'scheduled' : 'requested',
-          },
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setActiveTool(null);
-        setMeetUrl('');
-        setMeetTime('');
-        if (data.message) {
-          setMessages((prev) => (prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]));
-        }
-      }
-    } finally {
-      setSendingMsg(false);
-    }
-  };
-
-  const handleAttachMeetUrl = async (msgId) => {
-    if (!isAdmin || !editingMeetUrl.trim()) return;
-    const res = await apiFetch(`/api/leads/${leadId}/messages/${msgId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ meet_url: editingMeetUrl.trim() }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setMessages((prev) => prev.map((m) => (m.id === msgId ? data.message : m)));
-      setEditingMeetMsgId(null);
-      setEditingMeetUrl('');
     }
   };
 
@@ -936,13 +1281,20 @@ export default function LeadWorkspace({
             )}
           </div>
 
-          {/* COLUMN 2: LIVE WEBSOCKET MESSAGING CHANNEL + RECORDINGS + CALL/CALLBACK/MEET */}
+          {/* COLUMN 2: LIVE WEBSOCKET MESSAGING CHANNEL + INBUILT AUDIO/VIDEO CALLS + RECORDINGS */}
           <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[#E2D5C5] dark:border-[#3A2C23] flex flex-col min-h-[460px] lg:min-h-0">
-            <div className="px-4 py-3 bg-[#FFFDF9] dark:bg-[#18110D] border-b border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between">
+            <div className="px-4 py-3 bg-[#FFFDF9] dark:bg-[#18110D] border-b border-[#E2D5C5] dark:border-[#3A2C23] flex items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-bold text-[#1C1410] dark:text-[#FBF5EC]">
-                  Live Negotiation &amp; Recording Channel
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#1C1410] dark:text-[#FBF5EC]">
+                    Live Negotiation &amp; Call Channel
+                  </span>
+                  {!isReadOnly && peerOnline && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E]">
+                      {isAdmin ? 'Host Online' : 'Desk Online'}
+                    </span>
+                  )}
+                </div>
                 {typingInfo && (
                   <span className="block text-[10.5px] text-[#D94204] dark:text-[#FA5A0F] animate-pulse">
                     {typingInfo}
@@ -953,6 +1305,22 @@ export default function LeadWorkspace({
                 {messages.length} events logged
               </span>
             </div>
+
+            {!isReadOnly && (
+              <InbuiltCallPanel
+                callState={callState}
+                localStream={localStream}
+                remoteStream={remoteStream}
+                micMuted={micMuted}
+                camOff={camOff}
+                onToggleMic={toggleMic}
+                onToggleCam={toggleCam}
+                onAccept={() => acceptIncomingCall()}
+                onReject={rejectIncomingCall}
+                onCancel={cancelOutgoingCall}
+                onEnd={endActiveCall}
+              />
+            )}
 
             {/* Messages Stream */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FAF5EE] dark:bg-[#110C09]">
@@ -1045,83 +1413,29 @@ export default function LeadWorkspace({
                         </div>
                       )}
 
-                      {/* Call Log Card */}
-                      {msg.message_type === 'call_log' && (
-                        <div className="p-2 rounded-[9px] bg-black/10 dark:bg-white/5 flex items-center gap-2">
-                          <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                          <span>{msg.content}</span>
-                        </div>
-                      )}
-
-                      {/* Google Meet Card */}
-                      {msg.message_type === 'google_meet' && (
-                        <div className="p-2.5 rounded-[10px] bg-black/10 dark:bg-white/5 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 font-bold">
-                            <span className="flex items-center gap-1.5">
-                              <Video className="w-3.5 h-3.5" />
-                              Google Meet Consultation
-                            </span>
-                            <span className="uppercase text-[9px] px-1.5 py-0.5 rounded bg-white/20">
-                              {msg.metadata?.meet_status || 'requested'}
-                            </span>
+                      {/* Inbuilt WebRTC Audio / Video Call Card */}
+                      {msg.message_type === 'inbuilt_call' && (
+                        <div className="p-2.5 rounded-[10px] bg-black/10 dark:bg-white/5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {msg.metadata?.media_type === 'video' ? (
+                              <Video className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span className="font-semibold">{msg.content}</span>
                           </div>
-                          <p>{msg.content}</p>
-                          {msg.metadata?.scheduled_time && (
-                            <p className="text-[10.5px] opacity-90">
-                              Slot: <strong>{msg.metadata.scheduled_time}</strong>
-                            </p>
-                          )}
-                          {msg.metadata?.meet_url && (
-                            <a
-                              href={msg.metadata.meet_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] bg-[#22C55E] text-white text-[11px] font-semibold"
-                            >
-                              <span>Join Google Meet</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                          {isAdmin && (
-                            <div className="pt-1">
-                              {editingMeetMsgId === msg.id ? (
-                                <div className="flex gap-1.5">
-                                  <input
-                                    type="url"
-                                    value={editingMeetUrl}
-                                    onChange={(e) => setEditingMeetUrl(e.target.value)}
-                                    placeholder="https://meet.google.com/xxx-xxxx-xxx"
-                                    className="flex-1 px-2 py-1 rounded text-[11px] text-[#1C1410] bg-white"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAttachMeetUrl(msg.id)}
-                                    className="px-2 py-1 rounded bg-[#22C55E] text-white text-[10px] font-bold"
-                                  >
-                                    Save
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingMeetMsgId(msg.id);
-                                    setEditingMeetUrl(msg.metadata?.meet_url || 'https://meet.google.com/new');
-                                  }}
-                                  className="text-[10px] underline font-semibold"
-                                >
-                                  {msg.metadata?.meet_url ? 'Update Meet Link' : 'Attach Google Meet Link'}
-                                </button>
-                              )}
-                            </div>
-                          )}
+                          <span className="uppercase text-[9px] px-1.5 py-0.5 rounded bg-white/20 font-bold">
+                            {msg.metadata?.status || 'logged'}
+                          </span>
                         </div>
                       )}
 
-                      {/* Standard Text / Quote / Addon */}
+                      {/* Standard Text / Quote / Addon (plus legacy fallback) */}
                       {(msg.message_type === 'text' ||
                         msg.message_type === 'quote_revision' ||
-                        msg.message_type === 'addon_event') && (
+                        msg.message_type === 'addon_event' ||
+                        msg.message_type === 'call_log' ||
+                        msg.message_type === 'google_meet') && (
                         <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                       )}
                     </div>
@@ -1134,7 +1448,7 @@ export default function LeadWorkspace({
             {/* CHAT ACTIONS + INPUT COMPOSER (Completely hidden for Super Admin monitor-only mode!) */}
             {!isReadOnly ? (
               <div className="p-3 bg-[#FFFDF9] dark:bg-[#18110D] border-t border-[#E2D5C5] dark:border-[#3A2C23] space-y-2.5 shrink-0">
-                {/* Inline Tool Popovers: Callback / Google Meet */}
+                {/* Inline Tool Popover: Callback Request */}
                 {activeTool === 'callback' && (
                   <form
                     onSubmit={handleRequestCallback}
@@ -1169,49 +1483,30 @@ export default function LeadWorkspace({
                   </form>
                 )}
 
-                {activeTool === 'meet' && (
-                  <form
-                    onSubmit={handleSendGoogleMeet}
-                    className="p-3 rounded-[12px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] space-y-2 text-xs"
-                  >
-                    <div className="flex items-center justify-between font-bold">
-                      <span>Google Meet Consultation</span>
-                      <button type="button" onClick={() => setActiveTool(null)}>
-                        ✕
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      value={meetTopic}
-                      onChange={(e) => setMeetTopic(e.target.value)}
-                      placeholder="Meeting Topic"
-                      className="w-full h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23]"
-                    />
-                    <input
-                      type="text"
-                      value={meetTime}
-                      onChange={(e) => setMeetTime(e.target.value)}
-                      placeholder="Preferred Date & Time (e.g. Tomorrow 4:00 PM)"
-                      className="w-full h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23]"
-                    />
-                    <input
-                      type="url"
-                      value={meetUrl}
-                      onChange={(e) => setMeetUrl(e.target.value)}
-                      placeholder={isAdmin ? 'https://meet.google.com/new (or paste link)' : 'Optional Meet link (Admin can attach)'}
-                      className="w-full h-8 px-2.5 rounded-[7px] bg-white dark:bg-[#18110D] border border-[#E2D5C5] dark:border-[#3A2C23]"
-                    />
-                    <button
-                      type="submit"
-                      className="w-full h-8 rounded-[7px] bg-[#22C55E] text-white font-semibold"
-                    >
-                      {isAdmin ? 'Post Google Meet Card' : 'Request Google Meet Session'}
-                    </button>
-                  </form>
-                )}
-
-                {/* Chat Quick Feature Toolbar: Request a Callback, Call, Google Meet, Record Audio */}
+                {/* Chat Quick Feature Toolbar: Inbuilt Audio Call, Video Call, Callback Request, Record Audio */}
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => startInbuiltCall('audio')}
+                    disabled={Boolean(callState)}
+                    className="px-2.5 py-1.5 rounded-[8px] bg-[#22C55E]/15 border border-[#22C55E]/40 hover:bg-[#22C55E]/25 disabled:opacity-45 text-[#15803D] dark:text-[#22C55E] text-[11px] font-bold flex items-center gap-1"
+                    title="Start live inbuilt audio call over WebSocket"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Call</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startInbuiltCall('video')}
+                    disabled={Boolean(callState)}
+                    className="px-2.5 py-1.5 rounded-[8px] bg-[#D94204]/15 border border-[#D94204]/40 hover:bg-[#D94204]/25 disabled:opacity-45 text-[#D94204] dark:text-[#FA5A0F] text-[11px] font-bold flex items-center gap-1"
+                    title="Start live inbuilt video call over WebSocket"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    <span>Video Call</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setActiveTool(activeTool === 'callback' ? null : 'callback')}
@@ -1219,25 +1514,6 @@ export default function LeadWorkspace({
                   >
                     <PhoneForwarded className="w-3.5 h-3.5 text-[#D94204]" />
                     <span>Request Callback</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleCallClick}
-                    className="px-2.5 py-1.5 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#D94204] text-[11px] font-semibold flex items-center gap-1"
-                    title={callingNumber ? `Call ${callingNumber}` : 'Calling number will be updated shortly'}
-                  >
-                    <PhoneCall className="w-3.5 h-3.5 text-[#D94204]" />
-                    <span>Call</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTool(activeTool === 'meet' ? null : 'meet')}
-                    className="px-2.5 py-1.5 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#22C55E] text-[11px] font-semibold flex items-center gap-1"
-                  >
-                    <Video className="w-3.5 h-3.5 text-[#22C55E]" />
-                    <span>Google Meet</span>
                   </button>
 
                   {!isRecording ? (
@@ -1248,7 +1524,7 @@ export default function LeadWorkspace({
                       className="px-2.5 py-1.5 rounded-[8px] bg-[#F3EBE0] dark:bg-[#221914] border border-[#E2D5C5] dark:border-[#3A2C23] hover:border-[#C9362B] text-[11px] font-semibold flex items-center gap-1"
                     >
                       <Mic className="w-3.5 h-3.5 text-[#C9362B]" />
-                      <span>{uploadingAudio ? 'Uploading...' : 'Record Voice'}</span>
+                      <span>{uploadingAudio ? 'Uploading...' : 'Record Audio'}</span>
                     </button>
                   ) : (
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#C9362B]/15 border border-[#C9362B]/40 text-[11px] font-bold text-[#C9362B]">
